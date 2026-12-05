@@ -29,10 +29,10 @@ test('R14: src/shared modules import and execute with Buffer and process deleted
       import('../src/shared/validation.js?pure=1')
     ]);
 
-    assert.equal(regionsMod.getRegionById('dbscl').id, 'dbscl');
+    assert.equal(regionsMod.getRegionById('xuan_duong').id, 'xuan_duong');
     assert.ok(cropsMod.DEFAULT_CROPS.length >= 8);
-    assert.equal(unitsMod.convertToKg({ category: 'rom-ra', rawQuantity: 2, rawUnit: 'cong_nam_bo' }), 1111);
-    assert.equal(geoMod.haversineKm(10.0452, 105.7469, 10.0452, 105.7469), 0);
+    assert.equal(unitsMod.convertToKg({ category: 'rom-ra', rawQuantity: 2, rawUnit: 'sao' }), 1111);
+    assert.equal(geoMod.haversineKm(10.7482, 107.1825, 10.7482, 107.1825), 0);
     assert.equal(
       pricingMod.calculateFreshnessPrice({
         basePriceVnd: 20000,
@@ -43,7 +43,7 @@ test('R14: src/shared modules import and execute with Buffer and process deleted
       }).suggestedPriceVnd,
       17000
     );
-    assert.equal(voiceMod.parseVoiceInput('2 công rơm rạ').rawQuantity, 2);
+    assert.equal(voiceMod.parseVoiceInput('2 sào rơm rạ').rawQuantity, 2);
     assert.equal(validationMod.validateCollectBody({ shortCode: 'AB3K' }).ok, true);
     assert.equal(validationMod.validateCollectBody({ shortCode: '123đ' }).ok, false);
     assert.equal(validationMod.isValidAdminPin('123456'), true);
@@ -53,32 +53,24 @@ test('R14: src/shared modules import and execute with Buffer and process deleted
   }
 });
 
-test('R3: REGIONS defaults to Xuân Đường center with zoom 13 and getRegionById resolves all regions', async () => {
-  const { REGIONS, getRegionById } = await import('../src/shared/regions.js');
+test('R3: REGIONS defaults to Xuân Đường center with zoom 13 and resolves Xuân Đường only', async () => {
+  const { REGIONS, getRegionById, isValidRegionId } = await import('../src/shared/regions.js');
   const regionList = Array.isArray(REGIONS) ? REGIONS : Object.values(REGIONS);
 
-  assert.ok(regionList.length >= 4);
+  assert.equal(regionList.length, 1);
   assert.equal(regionList[0].id, 'xuan_duong');
   assert.deepEqual(regionList[0].center, [10.7482, 107.1825]);
   assert.equal(regionList[0].defaultZoom, 13);
-
-  const dbscl = getRegionById('dbscl');
-  const mienTrung = getRegionById('mien_trung');
-  const mienBac = getRegionById('mien_bac');
-
-  assert.equal(dbscl.id, 'dbscl');
-  assert.deepEqual(dbscl.center, [10.0452, 105.7469]);
-  assert.equal(mienTrung.id, 'mien_trung');
-  assert.equal(mienBac.id, 'mien_bac');
-  assert.ok(Array.isArray(mienTrung.center) && mienTrung.center.length === 2);
-  assert.ok(Array.isArray(mienBac.center) && mienBac.center.length === 2);
-  assert.ok(dbscl.center[0] < mienTrung.center[0] && mienTrung.center[0] < mienBac.center[0]);
+  assert.equal(regionList[0].defaultUnit, 'sao');
+  assert.ok(regionList[0].communes.length >= 8);
+  assert.equal(isValidRegionId('xuan_duong'), true);
+  assert.equal(isValidRegionId('dbscl'), false);
 
   assert.doesNotThrow(() => {
     const unknown = getRegionById('unknown-region');
     const empty = getRegionById(null);
-    assert.ok(unknown == null || unknown.id === 'xuan_duong');
-    assert.ok(empty == null || empty.id === 'xuan_duong');
+    assert.equal(unknown.id, 'xuan_duong');
+    assert.equal(empty.id, 'xuan_duong');
   });
 });
 
@@ -145,13 +137,18 @@ test('R3, R8: DEFAULT_CROPS and BYPRODUCT_CATEGORIES expose survey crops and 6 d
   assert.ok(BYPRODUCT_CATEGORIES.some((c) => c.id === 'rom-ra'));
 });
 
-test('R5: UNITS and convertToKg convert all 8 local units with proportional area scaling', async () => {
-  const { UNITS, convertToKg } = await import('../src/shared/units.js');
+test('R5: UNITS and convertToKg convert all 6 Xuân Đường units and reject deprecated external units', async () => {
+  const { UNITS, convertToKg, isValidUnit } = await import('../src/shared/units.js');
   const unitList = Array.isArray(UNITS) ? UNITS : Object.values(UNITS);
   const unitIds = new Set(unitList.map((u) => u.id));
 
-  for (const expectedId of ['kg', 'ta', 'tan', 'bao_tai', 'xe_ba_gac', 'sao_bac_bo', 'sao_trung_bo', 'cong_nam_bo']) {
+  assert.equal(unitIds.size, 6);
+  for (const expectedId of ['kg', 'ta', 'tan', 'bao_tai', 'xe_ba_gac', 'sao']) {
     assert.ok(unitIds.has(expectedId), expectedId);
+  }
+  for (const deprecatedId of ['cong_nam_bo', 'sao_bac_bo', 'sao_trung_bo']) {
+    assert.equal(isValidUnit(deprecatedId), false);
+    assert.equal(convertToKg({ category: 'rom-ra', rawQuantity: 2, rawUnit: deprecatedId }), 0);
   }
 
   const cases = [
@@ -161,10 +158,8 @@ test('R5: UNITS and convertToKg convert all 8 local units with proportional area
     { category: 'rom-ra', rawQuantity: 1, rawUnit: 'bao_tai', expectedKg: 22.5 },
     { category: 'rom-ra', rawQuantity: 2, rawUnit: 'bao_tai', expectedKg: 45 },
     { category: 'rom-ra', rawQuantity: 2, rawUnit: 'xe_ba_gac', expectedKg: 600 },
-    { category: 'rom-ra', rawQuantity: 1, rawUnit: 'sao_bac_bo', expectedKg: 200 },
-    { category: 'rom-ra', rawQuantity: 1, rawUnit: 'sao_trung_bo', expectedKg: 278 },
-    { category: 'rom-ra', rawQuantity: 1, rawUnit: 'cong_nam_bo', expectedKg: 556 },
-    { category: 'rom-ra', rawQuantity: 2, rawUnit: 'cong_nam_bo', expectedKg: 1111 }
+    { category: 'rom-ra', rawQuantity: 1, rawUnit: 'sao', expectedKg: 556 },
+    { category: 'rom-ra', rawQuantity: 2, rawUnit: 'sao', expectedKg: 1111 }
   ];
 
   for (const row of cases) {
@@ -342,15 +337,15 @@ test('R7: parseVoiceInput handles Vietnamese phrases, fractions, null/empty/punc
   const { BYPRODUCT_CATEGORIES } = await import('../src/shared/crops.js');
   const validCatIds = new Set(BYPRODUCT_CATEGORIES.map((c) => c.id));
 
-  const strawText = 'Tôi có 2 công rơm rạ ở gần đình làng, cho không, cần dọn trong 2 ngày';
+  const strawText = 'Tôi có 2 sào rơm rạ ở gần chợ Xuân Đường, cho không, cần dọn trong 2 ngày';
   const straw = parseVoiceInput(strawText);
   assert.equal(straw.category, 'rom-ra');
   assert.equal(straw.rawQuantity, 2);
-  assert.equal(straw.rawUnit, 'cong_nam_bo');
+  assert.equal(straw.rawUnit, 'sao');
   assert.equal(straw.offerType, 'free');
   assert.equal(straw.expiryDays, 2);
   assert.equal(typeof straw.locationNote, 'string');
-  assert.ok(straw.locationNote.toLowerCase().includes('đình làng'));
+  assert.ok(straw.locationNote.toLowerCase().includes('xuân đường'));
   assert.equal(straw.truncatedText, strawText);
 
   const pomelo = parseVoiceInput('hai rưỡi bao tải vỏ bưởi bán gấp');
@@ -361,12 +356,12 @@ test('R7: parseVoiceInput handles Vietnamese phrases, fractions, null/empty/punc
   assert.equal(pomelo.offerType, 'sell');
   assert.equal(pomelo.expiryDays, 1);
 
-  const corn = parseVoiceInput('nửa công thân bắp');
+  const corn = parseVoiceInput('nửa sào thân bắp');
   assert.ok(validCatIds.has(corn.category));
   assert.notEqual(corn.category, 'rom-ra');
   assert.notEqual(corn.category, pomelo.category);
   assert.equal(corn.rawQuantity, 0.5);
-  assert.equal(corn.rawUnit, 'cong_nam_bo');
+  assert.equal(corn.rawUnit, 'sao');
 
   const commaDecimal = parseVoiceInput('Tôi có 2,5 tạ rơm rạ');
   assert.equal(commaDecimal.category, 'rom-ra');
@@ -406,7 +401,7 @@ test('R10: validateCreateListing enforces field bounds, ignores forged estimated
   const validPayload = {
     category: 'rom-ra',
     rawQuantity: 2,
-    rawUnit: 'cong_nam_bo',
+    rawUnit: 'sao',
     offerType: 'free',
     priceNote: '',
     lat: 10.0452,
@@ -556,7 +551,9 @@ test('R10, R12: validateAdminPatchListing, validateCropUpdate, validateCalcInput
     assert.equal(validateAdminPatchListing(badPatch).ok, false);
   }
 
-  assert.equal(validateAdminPatchListing({ accessRoad: 'boat', moistureState: 'wet' }).ok, true);
+  assert.equal(validateAdminPatchListing({ accessRoad: 'tractor', moistureState: 'wet' }).ok, true);
+  assert.equal(validateAdminPatchListing({ accessRoad: 'boat' }).ok, false);
+  assert.equal(validateAdminPatchListing({ rawUnit: 'cong_nam_bo' }).ok, false);
 
   assert.equal(validateCalcFlush({ delta: 1, clientRequestId: 'calc_batch_123456' }).ok, true);
   assert.equal(validateCalcFlush({ delta: 500, clientRequestId: 'a'.repeat(64) }).ok, true);
@@ -594,7 +591,7 @@ test('validateCreateListing enforces accessRoad and moistureState with defaults'
   const base = {
     category: 'rom-ra',
     rawQuantity: 2,
-    rawUnit: 'cong_nam_bo',
+    rawUnit: 'sao',
     offerType: 'free',
     lat: 10.0452,
     lng: 105.7469,
@@ -619,6 +616,8 @@ test('validateCreateListing enforces accessRoad and moistureState with defaults'
     assert.equal(res.value.moistureState, state);
   }
 
+  assert.equal(validateCreateListing({ ...base, accessRoad: 'boat' }).ok, false);
+  assert.equal(validateCreateListing({ ...base, rawUnit: 'cong_nam_bo' }).ok, false);
   assert.equal(validateCreateListing({ ...base, accessRoad: 'airplane' }).ok, false);
   assert.equal(validateCreateListing({ ...base, moistureState: 'frozen' }).ok, false);
 });

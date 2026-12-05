@@ -31,6 +31,9 @@ const statusStrip = document.getElementById('global-status-strip');
 const netPill = document.getElementById('net-pill');
 const brandHomeBtn = document.getElementById('brand-home-btn');
 const headerAdminBtn = document.getElementById('header-admin-btn');
+const globalSearchForm = document.getElementById('global-search-form');
+const globalSearchInput = document.getElementById('global-search-input');
+const hotTagButtons = Array.from(document.querySelectorAll('.hot-tag-btn'));
 const navButtons = Array.from(document.querySelectorAll('[data-tab]'));
 
 const panels = {
@@ -48,6 +51,9 @@ for (const region of REGIONS) {
   }));
 }
 regionSelect.value = selectedRegionId;
+if (REGIONS.length <= 1 && regionSelect.parentElement) {
+  regionSelect.parentElement.hidden = true;
+}
 
 function getRegion() {
   return getRegionById(selectedRegionId);
@@ -83,7 +89,7 @@ function renderStatusStrip() {
     messages.push(`Có ${formatViNumber(pendingCalc, 0)} lượt tính giá đang chờ đồng bộ.`);
   }
   if (showLanHttpTip) {
-    messages.push('Đang truy cập qua HTTP mạng nội bộ: nếu trình duyệt khóa Micro hoặc GPS, hãy dùng 6 ô chọn nhanh và chọn xã/phường hoặc kéo ghim.');
+    messages.push('Đang truy cập qua HTTP mạng nội bộ: nếu trình duyệt khóa Micro hoặc GPS, hãy dùng 4 nút chọn nhanh và chọn ấp hoặc kéo ghim.');
   }
 
   statusStrip.appendChild(createEl('p', { className: 'status-strip-text', text: messages.join(' ') }));
@@ -167,7 +173,13 @@ const mapView = createMapView({
   getRegion,
   onNavigatePost: () => switchTab('post'),
   onNavigateCalc: () => switchTab('calc'),
-  onImpactChanged: () => impactView.refresh()
+  onNavigateImpact: () => switchTab('impact'),
+  onImpactChanged: () => impactView.refresh(),
+  onSearchSynced: (q) => {
+    if (globalSearchInput && globalSearchInput.value !== q) {
+      globalSearchInput.value = q;
+    }
+  }
 });
 
 const postView = createPostFormView({
@@ -222,6 +234,9 @@ function switchTab(nextTab) {
     return;
   }
   activeTab = nextTab;
+  if (globalThis.document?.body) {
+    globalThis.document.body.dataset.activeTab = nextTab;
+  }
   for (const [key, panel] of Object.entries(panels)) {
     panel.hidden = key !== nextTab;
   }
@@ -236,6 +251,9 @@ function switchTab(nextTab) {
   }
   renderStatusStrip();
   views[nextTab].onShow();
+  if (typeof globalThis.scrollTo === 'function') {
+    globalThis.scrollTo(0, 0);
+  }
 }
 
 for (const btn of navButtons) {
@@ -250,6 +268,46 @@ for (const btn of navButtons) {
 brandHomeBtn.addEventListener('click', () => switchTab('map'));
 if (headerAdminBtn) {
   headerAdminBtn.dataset.tab = 'admin';
+}
+
+if (globalSearchForm && globalSearchInput) {
+  globalSearchForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (activeTab !== 'map') {
+      switchTab('map');
+    }
+    if (typeof mapView.applyExternalSearch === 'function') {
+      mapView.applyExternalSearch({ query: globalSearchInput.value, scrollToCatalog: true });
+    }
+  });
+  globalSearchInput.addEventListener('input', () => {
+    if (activeTab === 'map' && typeof mapView.applyExternalSearch === 'function') {
+      mapView.applyExternalSearch({ query: globalSearchInput.value, scrollToCatalog: false });
+    }
+  });
+}
+
+for (const tagBtn of hotTagButtons) {
+  tagBtn.addEventListener('click', () => {
+    if (activeTab !== 'map') {
+      switchTab('map');
+    }
+    const cat = tagBtn.getAttribute('data-quick-cat');
+    const offer = tagBtn.getAttribute('data-quick-offer');
+    const query = tagBtn.getAttribute('data-quick-query');
+    if (typeof mapView.applyExternalSearch === 'function') {
+      if (cat) {
+        if (globalSearchInput) globalSearchInput.value = '';
+        mapView.applyExternalSearch({ category: cat, offerType: 'all', query: '', scrollToCatalog: true });
+      } else if (offer) {
+        if (globalSearchInput) globalSearchInput.value = '';
+        mapView.applyExternalSearch({ category: 'all', offerType: offer, query: '', scrollToCatalog: true });
+      } else if (query !== null) {
+        if (globalSearchInput) globalSearchInput.value = query;
+        mapView.applyExternalSearch({ category: 'all', offerType: 'all', query, scrollToCatalog: true });
+      }
+    }
+  });
 }
 
 regionSelect.addEventListener('change', () => {

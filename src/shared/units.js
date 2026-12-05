@@ -38,23 +38,9 @@ const RAW_UNITS = [
     areaM2: null
   },
   {
-    id: 'sao_bac_bo',
-    name: 'Sào Bắc Bộ (360 m²)',
-    shortLabel: 'sào Bắc Bộ',
-    kgPerUnit: null,
-    areaM2: 360
-  },
-  {
-    id: 'sao_trung_bo',
-    name: 'Sào Trung Bộ (500 m²)',
-    shortLabel: 'sào Trung Bộ',
-    kgPerUnit: null,
-    areaM2: 500
-  },
-  {
-    id: 'cong_nam_bo',
-    name: 'Công Nam Bộ (1.000 m²)',
-    shortLabel: 'công Nam Bộ',
+    id: 'sao',
+    name: 'Sào (1.000 m²)',
+    shortLabel: 'sào',
     kgPerUnit: null,
     areaM2: 1000
   }

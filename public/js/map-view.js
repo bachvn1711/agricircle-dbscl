@@ -20,24 +20,34 @@ import {
   parseStrictNumber
 } from './state.js';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 24;
 
 export function getAccessRoadLabel(road) {
   if (road === 'tricycle') {
     return '🛺 Xe ba gác / Đường đan';
   }
-  if (road === 'boat') {
-    return '🚜 Máy cày / Ghe đường nhỏ';
+  if (road === 'tractor') {
+    return '🚜 Xe máy cày / Đường đất';
   }
   return '🚛 Xe tải vào tận nơi';
+}
+
+export function getAccessRoadShortLabel(road) {
+  if (road === 'tricycle') {
+    return '🛺 Xe ba gác';
+  }
+  if (road === 'tractor') {
+    return '🚜 Máy cày';
+  }
+  return '🚛 Xe tải tận nơi';
 }
 
 export function getAccessRoadPillClass(road) {
   if (road === 'tricycle') {
     return 'pill pill-gray pill-road-tricycle';
   }
-  if (road === 'boat') {
-    return 'pill pill-gray pill-road-boat';
+  if (road === 'tractor') {
+    return 'pill pill-gray pill-road-tractor';
   }
   return 'pill pill-gray pill-road-truck';
 }
@@ -50,6 +60,16 @@ export function getMoistureLabel(state) {
     return '🌧️ Ướt dầm mưa (Làm phân)';
   }
   return '☀️ Khô ráo (Vừa cắt, sạch)';
+}
+
+export function getMoistureShortLabel(state) {
+  if (state === 'humid') {
+    return '⛅ Hơi ẩm';
+  }
+  if (state === 'wet') {
+    return '🌧️ Ướt mưa';
+  }
+  return '☀️ Khô ráo';
 }
 
 export function getMoisturePillClass(state) {
@@ -136,7 +156,7 @@ function createCategoryPinIcon(L, categoryId, offerType) {
   const iconSpan = createEl('span', { text: cat.icon });
   const badgeSpan = createEl('span', {
     className: `map-pin-offer ${offerType === 'sell' ? 'is-sell' : 'is-free'}`,
-    text: offerType === 'sell' ? 'Bán' : 'Cho'
+    text: offerType === 'sell' ? 'Bán' : '0đ'
   });
   pinEl.append(iconSpan, badgeSpan);
   return L.divIcon({
@@ -154,6 +174,12 @@ function formatQuantityHeadline(listing) {
   return `${formatViNumber(listing.rawQuantity)} ${unitLabel} (khoảng ${formatViNumber(listing.estimatedKg, 1)} kg)`;
 }
 
+function formatShortQuantity(listing) {
+  const unitObj = getUnitById(listing.rawUnit);
+  const unitLabel = unitObj ? unitObj.shortLabel : listing.rawUnit;
+  return `${formatViNumber(listing.rawQuantity)} ${unitLabel}`;
+}
+
 function formatDistanceLabel(distanceKm) {
   if (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm)) {
     return 'Chưa rõ khoảng cách';
@@ -161,15 +187,43 @@ function formatDistanceLabel(distanceKm) {
   return `Cách ${formatViNumber(distanceKm, 1)} km`;
 }
 
+function cleanLocationNote(note) {
+  if (typeof note !== 'string') {
+    return '';
+  }
+  return note.replace(/\s*\(Mã tin #\d+\)\s*$/i, '').trim();
+}
+
+function getCategoryVisualTheme(catId) {
+  switch (catId) {
+    case 'rom-ra':
+      return { bg: '#F4F1E1', accent: '#92400E', tag: 'Làm nấm • Đệm chuồng • Ủ phân' };
+    case 'than-bap':
+      return { bg: '#E7F4EB', accent: '#14532D', tag: 'Thức ăn xanh bò sữa & dê' };
+    case 'vo-trau-vo-qua':
+      return { bg: '#E6F4F1', accent: '#0F766E', tag: 'Ủ phân compost • Lót chuồng' };
+    case 'ba-mia-ba-san':
+      return { bg: '#EBF2FA', accent: '#1E40AF', tag: 'Giàu chất xơ • Chăn nuôi gia súc' };
+    case 'rau-cu-qua':
+      return { bg: '#FDF0EE', accent: '#991B1B', tag: 'Chăn nuôi cá • Ủ đạm sinh học' };
+    default:
+      return { bg: '#EEF3EC', accent: '#374A3B', tag: 'Tái sử dụng tại đồng ruộng' };
+  }
+}
+
 export function createMapView({
   container,
   getRegion,
   onNavigatePost,
   onNavigateCalc,
-  onImpactChanged
+  onNavigateImpact,
+  onImpactChanged,
+  onSearchSynced
 }) {
-  let viewMode = 'map';
+  let viewMode = 'both';
   let layerMode = 'street';
+  let sortMode = 'distance';
+  let searchQuery = '';
   let filters = {
     category: 'all',
     offerType: 'all',
@@ -179,6 +233,7 @@ export function createMapView({
   };
   let originCoords = null;
   let originSource = 'region';
+  let rawFetchedListings = [];
   let listings = [];
   let visibleCount = PAGE_SIZE;
   let loading = false;
@@ -196,71 +251,148 @@ export function createMapView({
   let markerLayer = null;
   let originMarker = null;
 
-  const heroBadge = createEl('div', { className: 'hero-3d-badge' },
-    createEl('span', { className: 'hero-3d-badge-pulse' }),
-    createEl('span', { text: 'Nông nghiệp tuần hoàn Xuân Đường & lân cận - Kết nối trực tiếp tận ruộng' })
-  );
+  const kpiTotalCount = createEl('span', { className: 'mall-kpi-num', text: '0' });
+  const kpiTotalTons = createEl('span', { className: 'mall-kpi-num', text: '0 tấn' });
+  const kpiFreeCount = createEl('span', { className: 'mall-kpi-num sr-only', text: '0 tin' });
+  const kpiCo2Saved = createEl('span', { className: 'mall-kpi-num', text: '0 tấn CO₂' });
 
-  const heroTitle = createEl('h1', { id: 'heading-map', className: 'hero-3d-title', text: 'Sàn Phụ Phẩm Nông Nghiệp Tuần Hoàn' });
-  const heroSubtitle = createEl('p', {
-    className: 'hero-3d-lead',
-    text: 'Biến Rơm rạ, Trấu, Bã mía, Thân bắp thành tiền mặt. Không đốt đồng - Tăng thu nhập - Dọn sạch ruộng vườn.'
-  });
+  const heroMainBanner = createEl('div', { className: 'mall-hero-main' },
+    createEl('div', { className: 'mall-hero-copy' },
+      createEl('h1', { id: 'heading-map', className: 'mall-hero-title', text: 'Sàn kết nối phụ phẩm nông nghiệp Xã Xuân Đường' }),
+      createEl('p', {
+        className: 'mall-hero-desc',
+        text: 'Lấy trực tiếp rơm rạ, thân bắp, vỏ trấu tại ruộng không qua trung gian.'
+      }),
+      createEl('div', { className: 'mall-hero-cta-row' },
+        createEl('button', {
+          type: 'button',
+          className: 'btn-mall-hero-primary',
+          text: 'Xem nguồn sẵn có',
+          onClick: () => {
+            const catSection = document.getElementById('mall-all-listings-section');
+            if (catSection) {
+              catSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+        }),
+        createEl('button', {
+          type: 'button',
+          className: 'btn-mall-hero-secondary',
+          text: 'Đăng tin nhanh',
+          onClick: () => onNavigatePost()
+        }),
+        createEl('button', {
+          type: 'button',
+          className: 'btn-mall-hero-outline',
+          text: '🗺️ Bản đồ',
+          onClick: () => {
+            setViewMode('both');
+            const mapEl = document.getElementById('map-canvas');
+            if (mapEl) {
+              mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }
+        })
+      )
+    ),
+    createEl('div', { className: 'mall-kpi-strip' },
+      createEl('div', { className: 'mall-kpi-box' },
+        kpiTotalCount,
+        createEl('span', { className: 'mall-kpi-label', text: 'Đang mở' })
+      ),
+      createEl('div', { className: 'mall-kpi-box' },
+        kpiTotalTons,
+        createEl('span', { className: 'mall-kpi-label', text: 'Sản lượng' })
+      ),
+      createEl('div', { className: 'mall-kpi-box' },
+        kpiCo2Saved,
+        createEl('span', { className: 'mall-kpi-label', text: 'Giảm CO₂' })
+      )
+    ),
+    kpiFreeCount
+  );
 
   const liveSummaryBar = createEl('div', {
     className: 'live-summary-bar',
-    text: 'Đang tải nguồn phụ phẩm quanh Xã Xuân Đường...'
+    text: 'Đang kết nối sàn phụ phẩm Xã Xuân Đường...'
   });
 
-  const compactActionsRow = createEl('div', { className: 'compact-hero-actions' },
-    createEl('button', {
-      type: 'button',
-      className: 'btn-tactile btn-tactile-green',
-      text: '🎙️ Đăng tin giọng nói',
-      onClick: () => onNavigatePost()
-    }),
-    createEl('button', {
-      type: 'button',
-      className: 'btn-tactile btn-tactile-blue',
-      text: '🗺️ Bản đồ thu gom',
-      onClick: () => {
-        const targetEl = document.getElementById('map-canvas');
-        if (targetEl) {
-          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }
-    }),
-    createEl('button', {
-      type: 'button',
-      className: 'btn-tactile btn-tactile-amber',
-      text: '🧮 Tính giá Offline',
-      onClick: () => onNavigateCalc()
-    })
-  );
-
-  const headerBlock = createEl('div', { className: 'hero-3d-section hero-compact' },
-    heroBadge,
-    heroTitle,
-    heroSubtitle,
-    compactActionsRow,
+  const headerBlock = createEl('div', { className: 'mall-hero-wrapper' },
+    heroMainBanner,
     liveSummaryBar
   );
 
-  const btnMapMode = createEl('button', {
+  const categoryCountSpans = new Map();
+  const byproductCardsRow = createEl('div', { className: 'byproduct-3d-carousel mall-category-grid' });
+
+  const allCountSpan = createEl('span', { className: 'mall-cat-count', text: 'Tất cả' });
+  categoryCountSpans.set('all', allCountSpan);
+  const allByproductCard = createEl('button', {
+    type: 'button',
+    className: 'byproduct-3d-card is-active-3d',
+    attrs: { 'data-category-id': 'all' },
+    onClick: () => selectByproductFilter('all')
+  },
+    createEl('span', { className: 'byproduct-3d-icon', text: '🌾' }),
+    createEl('span', { className: 'byproduct-3d-name', text: 'Tất cả' }),
+    allCountSpan
+  );
+  byproductCardsRow.appendChild(allByproductCard);
+
+  for (const cat of BYPRODUCT_CATEGORIES) {
+    const countSpan = createEl('span', { className: 'mall-cat-count', text: '0' });
+    categoryCountSpans.set(cat.id, countSpan);
+    const card = createEl('button', {
+      type: 'button',
+      className: 'byproduct-3d-card',
+      attrs: { 'data-category-id': cat.id },
+      onClick: () => selectByproductFilter(cat.id)
+    },
+      createEl('span', { className: 'byproduct-3d-icon', text: cat.icon }),
+      createEl('span', { className: 'byproduct-3d-name', text: cat.name }),
+      countSpan
+    );
+    byproductCardsRow.appendChild(card);
+  }
+
+  const categoryDirectoryBlock = createEl('div', { className: 'mall-directory-block' }, byproductCardsRow);
+
+  const flashSaleGrid = createEl('div', { className: 'mall-flash-grid' });
+  const flashSaleSection = createEl('div', { className: 'surface-block mall-flash-section', attrs: { hidden: true } }, flashSaleGrid);
+
+  function selectByproductFilter(catId) {
+    filters.category = catId;
+    categorySelect.value = catId;
+    const allCards = byproductCardsRow.querySelectorAll('.byproduct-3d-card');
+    for (const c of allCards) {
+      c.classList.toggle('is-active-3d', c.getAttribute('data-category-id') === catId);
+    }
+    syncQuickFilterButtons();
+    loadListings();
+  }
+
+  const btnBothMode = createEl('button', {
     type: 'button',
     className: 'seg-btn is-active',
-    text: 'Bản đồ',
+    text: 'Danh sách & Bản đồ',
     attrs: { 'aria-pressed': 'true' },
-    onClick: () => setViewMode('map')
+    onClick: () => setViewMode('both')
   });
   const btnListMode = createEl('button', {
     type: 'button',
     className: 'seg-btn',
-    text: 'Danh sách',
+    text: 'Chỉ Danh sách',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => setViewMode('list')
   });
-  const modeToggleRow = createEl('div', { className: 'segmented-row' }, btnMapMode, btnListMode);
+  const btnMapMode = createEl('button', {
+    type: 'button',
+    className: 'seg-btn',
+    text: 'Chỉ Bản đồ',
+    attrs: { 'aria-pressed': 'false' },
+    onClick: () => setViewMode('map')
+  });
+  const modeToggleRow = createEl('div', { className: 'segmented-row segmented-row-3' }, btnBothMode, btnListMode, btnMapMode);
 
   const categorySelect = createEl('select', {
     id: 'map-filter-category',
@@ -336,70 +468,27 @@ export function createMapView({
   const gpsStatusEl = createEl('p', { className: 'field-hint', attrs: { hidden: true } });
   const tileNoticeEl = createEl('div', {
     className: 'notice-box notice-amber',
-    text: 'Nền bản đồ ngoại tuyến chưa tải được ảnh đường, các ghim phụ phẩm vẫn hiển thị hoặc bà con chuyển sang chế độ Danh sách.',
+    text: 'Nền bản đồ ngoại tuyến chưa tải được ảnh đường, các ghim phụ phẩm và kệ hàng toàn bộ tin bên dưới vẫn hiển thị đầy đủ.',
     attrs: { hidden: true }
   });
 
   const filterDetails = createEl('details', { id: 'map-filter-details', className: 'inline-details' },
-    createEl('summary', { id: 'map-filter-summary', text: 'Bộ lọc loại, giá, bán kính & xã' }),
+    createEl('summary', { id: 'map-filter-summary', text: '⚙️ Lọc thêm theo loại, bán kính & ấp tham chiếu' }),
     filtersContainer,
     createEl('div', { className: 'field-group' },
       createEl('label', {
         className: 'field-label',
-        text: 'Chọn xã / phường tham chiếu (khi tắt GPS)',
+        text: 'Chọn khu vực / ấp tham chiếu (khi tắt GPS)',
         attrs: { for: 'map-commune-select' }
       }),
       communeSelect
     )
   );
-  if (globalThis.innerWidth >= 768) {
-    filterDetails.open = true;
-  }
-
-  const byproductCardsRow = createEl('div', { className: 'byproduct-3d-carousel' });
-  const allByproductCard = createEl('button', {
-    type: 'button',
-    className: 'byproduct-3d-card is-active-3d',
-    attrs: { 'data-category-id': 'all' },
-    onClick: () => {
-      selectByproductFilter('all');
-    }
-  },
-    createEl('span', { className: 'byproduct-3d-icon', text: '🌐' }),
-    createEl('span', { className: 'byproduct-3d-name', text: 'Tất cả' })
-  );
-  byproductCardsRow.appendChild(allByproductCard);
-
-  for (const cat of BYPRODUCT_CATEGORIES) {
-    const card = createEl('button', {
-      type: 'button',
-      className: 'byproduct-3d-card',
-      attrs: { 'data-category-id': cat.id },
-      onClick: () => {
-        selectByproductFilter(cat.id);
-      }
-    },
-      createEl('span', { className: 'byproduct-3d-icon', text: cat.icon }),
-      createEl('span', { className: 'byproduct-3d-name', text: cat.name })
-    );
-    byproductCardsRow.appendChild(card);
-  }
-
-  function selectByproductFilter(catId) {
-    filters.category = catId;
-    categorySelect.value = catId;
-    const allCards = byproductCardsRow.querySelectorAll('.byproduct-3d-card');
-    for (const c of allCards) {
-      c.classList.toggle('is-active-3d', c.getAttribute('data-category-id') === catId);
-    }
-    syncQuickFilterButtons();
-    loadListings();
-  }
 
   const quickFreeBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: '🆓 Cho miễn phí 0đ',
+    text: 'Miễn phí 0đ',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.offerType = filters.offerType === 'free' ? 'all' : 'free';
@@ -409,42 +498,58 @@ export function createMapView({
     }
   });
 
+  const quickSellBtn = createEl('button', {
+    type: 'button',
+    className: 'quick-filter-chip',
+    text: 'Bán giá rẻ',
+    attrs: { 'aria-pressed': 'false' },
+    onClick: () => {
+      filters.offerType = filters.offerType === 'sell' ? 'all' : 'sell';
+      offerSelect.value = filters.offerType;
+      syncQuickFilterButtons();
+      loadListings();
+    }
+  });
+
   const quickDryBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: '☀️ Khô ráo (Làm nấm)',
+    text: '☀️ Khô ráo',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.quickDry = !filters.quickDry;
       syncQuickFilterButtons();
-      loadListings();
+      applyClientFiltersAndRender();
     }
   });
 
   const quickTruckBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: '🚛 Xe tải vào tận nơi',
+    text: '🚛 Xe tải vào được',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.quickTruck = !filters.quickTruck;
       syncQuickFilterButtons();
-      loadListings();
+      applyClientFiltersAndRender();
     }
   });
 
   const quickResetBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip quick-filter-reset',
-    text: '↺ Đặt lại',
+    text: '↺ Xóa lọc & Xem tất cả',
     attrs: { hidden: true },
     onClick: () => resetAllFilters()
   });
 
   function syncQuickFilterButtons() {
     const isFree = filters.offerType === 'free';
+    const isSell = filters.offerType === 'sell';
     quickFreeBtn.classList.toggle('is-active', isFree);
     quickFreeBtn.setAttribute('aria-pressed', String(isFree));
+    quickSellBtn.classList.toggle('is-active', isSell);
+    quickSellBtn.setAttribute('aria-pressed', String(isSell));
     quickDryBtn.classList.toggle('is-active', filters.quickDry);
     quickDryBtn.setAttribute('aria-pressed', String(filters.quickDry));
     quickTruckBtn.classList.toggle('is-active', filters.quickTruck);
@@ -454,12 +559,18 @@ export function createMapView({
       filters.offerType !== 'all' ||
       filters.radiusKm !== 'all' ||
       filters.quickDry ||
-      filters.quickTruck;
+      filters.quickTruck ||
+      searchQuery.trim() !== '';
     quickResetBtn.hidden = !hasAny;
   }
 
   function resetAllFilters() {
     filters = { category: 'all', offerType: 'all', radiusKm: 'all', quickDry: false, quickTruck: false };
+    searchQuery = '';
+    localSearchInput.value = '';
+    if (typeof onSearchSynced === 'function') {
+      onSearchSynced('');
+    }
     categorySelect.value = 'all';
     offerSelect.value = 'all';
     radiusSelect.value = 'all';
@@ -473,22 +584,78 @@ export function createMapView({
 
   const quickFilterRow = createEl('div', { className: 'quick-filter-row' },
     quickFreeBtn,
+    quickSellBtn,
     quickDryBtn,
     quickTruckBtn,
     quickResetBtn
   );
 
+  const localSearchInput = createEl('input', {
+    id: 'mall-catalog-search',
+    className: 'text-input mall-catalog-search-input',
+    type: 'search',
+    attrs: {
+      placeholder: '🔍 Lọc nhanh trong danh sách: gõ tên xã, ấp, rơm, bắp, bưởi, tên chủ ruộng...',
+      'aria-label': 'Tìm kiếm nhanh trong toàn bộ tin trên sàn'
+    }
+  });
+  localSearchInput.addEventListener('input', () => {
+    searchQuery = localSearchInput.value;
+    if (typeof onSearchSynced === 'function') {
+      onSearchSynced(searchQuery);
+    }
+    syncQuickFilterButtons();
+    applyClientFiltersAndRender();
+  });
+
+  const sortButtons = new Map();
+  const sortBarRow = createEl('div', { className: 'mall-sort-bar' },
+    createEl('span', { className: 'mall-sort-label', text: 'Sắp xếp theo:' })
+  );
+  for (const [sId, sLabel] of [
+    ['distance', '📍 Gần nhất'],
+    ['newest', '🕒 Mới nhất'],
+    ['urgent', '⏳ Cần dọn gấp'],
+    ['qty_desc', '⚖️ Nhiều kg nhất'],
+    ['free_first', 'Ưu tiên 0đ']
+  ]) {
+    const sBtn = createEl('button', {
+      type: 'button',
+      className: `mall-sort-btn ${sortMode === sId ? 'is-active' : ''}`,
+      text: sLabel,
+      onClick: () => {
+        sortMode = sId;
+        for (const [id, b] of sortButtons.entries()) {
+          b.classList.toggle('is-active', id === sId);
+        }
+        applyClientFiltersAndRender();
+      }
+    });
+    sortButtons.set(sId, sBtn);
+    sortBarRow.appendChild(sBtn);
+  }
+
   const toolbarBlock = createEl('div', { className: 'surface-block toolbar-3d-block' },
-    byproductCardsRow,
+    createEl('div', { className: 'mall-toolbar-top' },
+      modeToggleRow,
+      createEl('div', { className: 'map-toolbar' }, btnLocateMe, btnLayerToggle)
+    ),
+    localSearchInput,
     quickFilterRow,
-    modeToggleRow,
-    createEl('div', { className: 'map-toolbar' }, btnLocateMe, btnLayerToggle),
+    sortBarRow,
     filterDetails,
     gpsStatusEl
   );
 
   const feedbackBox = createEl('div', { className: 'notice-box', attrs: { hidden: true, role: 'status' } });
-  const mapStage = createEl('div', { className: 'surface-block' });
+
+  const mapStage = createEl('div', { className: 'surface-block mall-map-stage' });
+  const mapStageHeader = createEl('div', { className: 'mall-section-header' },
+    createEl('div', {},
+      createEl('h2', { className: 'mall-section-title', text: '🗺️ BẢN ĐỒ ĐỊNH VỊ NGUỒN PHỤ PHẨM TẬN RUỘNG' }),
+      createEl('p', { className: 'mall-section-sub', text: 'Bấm vào từng ghim màu trên bản đồ hoặc chọn trực tiếp ở kệ hàng bên dưới để liên hệ chủ ruộng' })
+    )
+  );
   const mapCanvas = createEl('div', { id: 'map-canvas', className: 'map-canvas', attrs: { 'aria-label': 'Bản đồ vị trí phụ phẩm' } });
   const mapLegend = createEl('div', { className: 'map-legend' },
     createEl('span', { className: 'legend-item' },
@@ -505,9 +672,21 @@ export function createMapView({
     )
   );
   const mapCountEl = createEl('p', { className: 'field-hint' });
-  mapStage.append(tileNoticeEl, mapCanvas, mapLegend, mapCountEl);
+  mapStage.append(mapStageHeader, tileNoticeEl, mapCanvas, mapLegend, mapCountEl);
 
-  const listStage = createEl('div', { attrs: { hidden: true } });
+  const catalogCountBadge = createEl('span', { className: 'mall-catalog-count-badge', text: '0 tin' });
+  const catalogGridHost = createEl('div');
+  const listStage = createEl('div', { id: 'mall-all-listings-section', className: 'surface-block mall-catalog-stage' },
+    createEl('div', { className: 'mall-catalog-header' },
+      createEl('div', {},
+        createEl('h2', { className: 'mall-section-title', text: 'Tin phụ phẩm đang mở quanh Xuân Đường' }),
+        createEl('p', { className: 'mall-section-sub', text: 'Xem rõ khối lượng, đường xe vào, độ ẩm và gọi điện lấy trực tiếp.' })
+      ),
+      catalogCountBadge
+    ),
+    catalogGridHost
+  );
+
   const stateBox = createEl('div', { className: 'surface-block', attrs: { hidden: true } });
 
   const sheetBackdrop = createEl('div', {
@@ -528,7 +707,16 @@ export function createMapView({
     }
   });
 
-  container.append(headerBlock, feedbackBox, toolbarBlock, stateBox, mapStage, listStage, sheetBackdrop);
+  container.append(
+    headerBlock,
+    feedbackBox,
+    categoryDirectoryBlock,
+    stateBox,
+    listStage,
+    toolbarBlock,
+    mapStage,
+    sheetBackdrop
+  );
 
   function getEffectiveOrigin() {
     if (originCoords && isValidCoordinates(originCoords.lat, originCoords.lng)) {
@@ -554,14 +742,18 @@ export function createMapView({
   }
 
   function setViewMode(mode) {
-    viewMode = mode === 'list' ? 'list' : 'map';
-    btnMapMode.classList.toggle('is-active', viewMode === 'map');
-    btnMapMode.setAttribute('aria-pressed', viewMode === 'map' ? 'true' : 'false');
+    viewMode = mode === 'list' ? 'list' : mode === 'map' ? 'map' : 'both';
+    btnBothMode.classList.toggle('is-active', viewMode === 'both');
+    btnBothMode.setAttribute('aria-pressed', viewMode === 'both' ? 'true' : 'false');
     btnListMode.classList.toggle('is-active', viewMode === 'list');
     btnListMode.setAttribute('aria-pressed', viewMode === 'list' ? 'true' : 'false');
-    mapStage.hidden = viewMode !== 'map';
-    listStage.hidden = viewMode !== 'list';
-    if (viewMode === 'map') {
+    btnMapMode.classList.toggle('is-active', viewMode === 'map');
+    btnMapMode.setAttribute('aria-pressed', viewMode === 'map' ? 'true' : 'false');
+
+    mapStage.hidden = viewMode === 'list';
+    listStage.hidden = viewMode === 'map';
+
+    if (viewMode !== 'list') {
       ensureMapInitialized();
       if (mapInstance) {
         setTimeout(() => {
@@ -569,7 +761,8 @@ export function createMapView({
           renderMapMarkers();
         }, 50);
       }
-    } else {
+    }
+    if (viewMode !== 'map') {
       renderListItems();
     }
   }
@@ -610,9 +803,23 @@ export function createMapView({
     }
   }
 
+  function focusListingOnMap(item) {
+    if (!isValidCoordinates(item.lat, item.lng)) {
+      return;
+    }
+    if (viewMode === 'list') {
+      setViewMode('both');
+    }
+    ensureMapInitialized();
+    if (mapInstance) {
+      mapInstance.setView([item.lat, item.lng], 15);
+      mapCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   function renderMapMarkers() {
     if (!globalThis.L) {
-      mapCountEl.textContent = `Có ${listings.length} tin đang mở (chuyển sang Danh sách để xem chi tiết).`;
+      mapCountEl.textContent = `Có ${listings.length} tin đang mở trên sàn.`;
       return;
     }
     ensureMapInitialized();
@@ -646,11 +853,11 @@ export function createMapView({
       });
 
       const popupEl = createEl('div', { className: 'popup-card' },
-        createEl('p', { className: 'popup-title', text: `${cat.icon} ${cat.name}` }),
+        createEl('p', { className: 'popup-title', text: `${cat.icon} ${cat.name} (#${item.id})` }),
         createEl('p', { className: 'popup-meta', text: formatQuantityHeadline(item) }),
         createEl('p', {
           className: 'popup-meta',
-          text: `${item.offerType === 'sell' ? 'Bán giá rẻ' : 'Cho miễn phí'} - ${formatDistanceLabel(item.distanceKm)}`
+          text: `${item.offerType === 'sell' ? (item.priceNote || 'Bán giá rẻ') : 'Cho miễn phí 0đ'} - ${formatDistanceLabel(item.distanceKm)}`
         }),
         createEl('p', {
           className: 'popup-meta',
@@ -663,7 +870,7 @@ export function createMapView({
       popupEl.appendChild(createEl('button', {
         type: 'button',
         className: 'btn btn-secondary',
-        text: 'Xem chi tiết & Xong',
+        text: 'Xem chi tiết & Chốt thu gom',
         onClick: (ev) => openDetailSheet(item, ev.currentTarget)
       }));
 
@@ -671,79 +878,115 @@ export function createMapView({
       marker.addTo(markerLayer);
     }
 
-    mapCountEl.textContent = `Đang hiển thị ${listings.length} điểm phụ phẩm trên bản đồ.`;
+    mapCountEl.textContent = `Đang hiển thị ${listings.length} điểm phụ phẩm trên bản đồ và trên kệ hàng.`;
+  }
+
+  function renderFlashSaleItems() {
+    flashSaleSection.hidden = true;
+    flashSaleGrid.replaceChildren();
+  }
+
+  function createMarketplaceProductCard(item) {
+    const cat = getByproductCategoryById(item.category) || getByproductCategoryById('phu-pham-khac');
+    const theme = getCategoryVisualTheme(cat.id);
+    const isFree = item.offerType === 'free';
+    const remainingMs = (item.expiresAt || 0) - Date.now();
+    const isUrgent = isFree && remainingMs > 0 && remainingMs <= 2 * 86_400_000;
+    const priceHeadline = isFree
+      ? 'Cho 0đ'
+      : (item.priceNote ? item.priceNote : 'Bán giá rẻ');
+
+    const visualHeader = createEl('div', { className: 'mall-card-visual' },
+      createEl('div', { className: 'mall-card-use-strip', text: `${cat.icon} ${cat.name}` }),
+      createEl('span', { className: 'mall-card-distance-pill', text: `📍 ${formatDistanceLabel(item.distanceKm)}` })
+    );
+    visualHeader.style.background = theme.bg;
+
+    const unitText = formatShortQuantity(item);
+    const kgText = `${formatViNumber(item.estimatedKg, 0)} kg`;
+    const titleText = item.rawUnit === 'kg'
+      ? `${kgText} ${cat.name}`
+      : `${unitText} ${cat.name} • ${kgText}`;
+
+    const badgesRow = createEl('div', { className: 'listing-badges-row mall-card-specs' },
+      createEl('span', { className: getAccessRoadPillClass(item.accessRoad), text: getAccessRoadShortLabel(item.accessRoad) }),
+      createEl('span', { className: getMoisturePillClass(item.moistureState), text: getMoistureShortLabel(item.moistureState) })
+    );
+    if (isUrgent) {
+      badgesRow.appendChild(createEl('span', { className: 'pill pill-amber', text: '0đ / Dọn gấp' }));
+    }
+
+    const cleanedLoc = cleanLocationNote(item.locationNote) || 'Xã Xuân Đường';
+
+    const actions = createEl('div', { className: 'listing-actions mall-card-actions' });
+    const telHref = buildTelHref(item.contactPhone);
+    if (telHref) {
+      actions.appendChild(createEl('a', {
+        className: 'btn btn-primary mall-btn-call',
+        text: '📞 Gọi chủ ruộng',
+        attrs: { href: telHref }
+      }));
+    }
+    actions.appendChild(createEl('button', {
+      type: 'button',
+      className: 'btn btn-secondary mall-btn-detail',
+      text: 'Chi tiết',
+      onClick: (ev) => openDetailSheet(item, ev.currentTarget)
+    }));
+    actions.appendChild(createEl('button', {
+      type: 'button',
+      className: 'btn btn-secondary mall-btn-pin',
+      text: '🗺️ Bản đồ',
+      attrs: { 'aria-label': 'Xem vị trí tin này trên bản đồ', title: 'Xem vị trí trên bản đồ' },
+      onClick: () => focusListingOnMap(item)
+    }));
+
+    const card = createEl('article', { className: 'divider-row listing-card-3tier mall-product-card' },
+      visualHeader,
+      createEl('div', { className: 'mall-card-body' },
+        badgesRow,
+        createEl('div', { className: 'listing-top' },
+          createEl('span', { className: 'listing-category', text: titleText })
+        ),
+        createEl('p', { className: `mall-price-main ${isFree ? 'is-free' : 'is-sell'}`, text: priceHeadline }),
+        createEl('p', {
+          className: 'listing-Hero-qty sr-only',
+          text: formatQuantityHeadline(item)
+        }),
+        createEl('p', {
+          className: 'listing-meta-line mall-card-location',
+          text: `📍 ${cleanedLoc} • ${formatRemainingTime(item.expiresAt)}`
+        }),
+        createEl('div', { className: 'mall-seller-row' },
+          createEl('span', { className: 'mall-seller-avatar', text: '👩‍🌾' }),
+          createEl('span', { className: 'mall-seller-name', text: `${item.contactName}${item.isProxyPost ? ' (Đăng giúp)' : ''}` })
+        ),
+        actions
+      )
+    );
+    return card;
   }
 
   function renderListItems() {
-    listStage.replaceChildren();
+    catalogGridHost.replaceChildren();
+    catalogCountBadge.textContent = `${listings.length} tin đang mở`;
+
     if (loading || errorMessage || listings.length === 0) {
       return;
     }
-    const wrapper = createEl('div', { className: 'divider-list' });
+    const wrapper = createEl('div', { className: 'mall-product-grid divider-list' });
     const slice = listings.slice(0, visibleCount);
     for (const item of slice) {
-      const cat = getByproductCategoryById(item.category) || getByproductCategoryById('phu-pham-khac');
-      const offerPill = createEl('span', {
-        className: `pill ${item.offerType === 'sell' ? 'pill-sell' : 'pill-green'}`,
-        text: item.offerType === 'sell' ? 'Bán giá rẻ' : 'Miễn phí 0đ'
-      });
-      const badgesRow = createEl('div', { className: 'listing-badges-row' },
-        createEl('span', { className: getAccessRoadPillClass(item.accessRoad), text: getAccessRoadLabel(item.accessRoad) }),
-        createEl('span', { className: getMoisturePillClass(item.moistureState), text: getMoistureLabel(item.moistureState) })
-      );
-      const row = createEl('div', { className: 'divider-row listing-card-3tier' },
-        createEl('div', { className: 'listing-top' },
-          createEl('span', { className: 'listing-category', text: `${cat.icon} ${cat.name}` }),
-          offerPill
-        ),
-        createEl('p', { className: 'listing-hero-qty', text: formatQuantityHeadline(item) }),
-        createEl('p', {
-          className: 'listing-meta-line',
-          text: `${formatDistanceLabel(item.distanceKm)} - ${formatRemainingTime(item.expiresAt)}`
-        }),
-        badgesRow
-      );
-      if (item.priceNote) {
-        row.appendChild(createEl('p', { className: 'listing-note', text: `Giá gợi ý: ${item.priceNote}` }));
-      }
-      if (item.locationNote) {
-        row.appendChild(createEl('p', { className: 'listing-note', text: `Địa điểm: ${item.locationNote}` }));
-      }
-
-      const actions = createEl('div', { className: 'listing-actions' });
-      const telHref = buildTelHref(item.contactPhone);
-      if (telHref) {
-        actions.appendChild(createEl('a', {
-          className: 'btn btn-primary',
-          text: '📞 Gọi ngay',
-          attrs: { href: telHref }
-        }));
-      }
-      const dirHref = buildDirectionsHref(item.lat, item.lng);
-      if (dirHref) {
-        actions.appendChild(createEl('a', {
-          className: 'btn btn-secondary',
-          text: '📍 Chỉ đường',
-          attrs: { href: dirHref, target: '_blank', rel: 'noopener noreferrer' }
-        }));
-      }
-      actions.appendChild(createEl('button', {
-        type: 'button',
-        className: 'btn btn-secondary',
-        text: 'Chi tiết & Xong',
-        onClick: (ev) => openDetailSheet(item, ev.currentTarget)
-      }));
-      row.appendChild(actions);
-      wrapper.appendChild(row);
+      wrapper.appendChild(createMarketplaceProductCard(item));
     }
-    listStage.appendChild(wrapper);
+    catalogGridHost.appendChild(wrapper);
 
     if (listings.length > visibleCount) {
-      listStage.appendChild(createEl('div', { className: 'row-inline' },
+      catalogGridHost.appendChild(createEl('div', { className: 'mall-load-more-wrap' },
         createEl('button', {
           type: 'button',
-          className: 'btn btn-secondary',
-          text: `Xem thêm (${listings.length - visibleCount} tin còn lại)`,
+          className: 'btn btn-primary mall-load-more-btn',
+          text: `👇 Xem thêm ${listings.length - visibleCount} tin phụ phẩm còn lại trên sàn (Tổng ${listings.length} tin)`,
           onClick: () => {
             visibleCount += PAGE_SIZE;
             renderListItems();
@@ -759,7 +1002,7 @@ export function createMapView({
       stateBox.hidden = false;
       stateBox.appendChild(createEl('p', {
         className: 'field-hint',
-        text: 'Đang tải danh sách phụ phẩm quanh bạn...'
+        text: 'Đang tải danh sách phụ phẩm trên toàn sàn...'
       }));
       return;
     }
@@ -792,10 +1035,11 @@ export function createMapView({
         filters.offerType !== 'all' ||
         filters.radiusKm !== 'all' ||
         filters.quickDry ||
-        filters.quickTruck;
+        filters.quickTruck ||
+        searchQuery.trim() !== '';
       stateBox.appendChild(createEl('p', {
         text: hasFilter
-          ? 'Không có tin phụ phẩm nào khớp bộ lọc hiện tại.'
+          ? 'Không có tin phụ phẩm nào khớp với từ khóa hoặc bộ lọc hiện tại.'
           : 'Chưa có tin phụ phẩm nào đang mở trong khu vực này.'
       }));
       const actions = createEl('div', { className: 'row-inline' });
@@ -803,14 +1047,14 @@ export function createMapView({
         actions.appendChild(createEl('button', {
           type: 'button',
           className: 'btn btn-secondary',
-          text: 'Xóa bộ lọc',
+          text: 'Xóa bộ lọc & Xem tất cả tin',
           onClick: () => resetAllFilters()
         }));
       }
       actions.appendChild(createEl('button', {
         type: 'button',
         className: 'btn btn-inline-primary',
-        text: 'Đăng tin phụ phẩm',
+        text: 'Đăng tin phụ phẩm mới',
         onClick: () => onNavigatePost()
       }));
       stateBox.appendChild(actions);
@@ -844,17 +1088,17 @@ export function createMapView({
     const closeBtn = createEl('button', {
       type: 'button',
       className: 'btn btn-secondary sheet-close-btn',
-      text: 'Đóng',
+      text: '✕ Đóng',
       attrs: { 'aria-label': 'Đóng chi tiết tin đăng' },
       onClick: () => closeDetailSheet()
     });
 
     const header = createEl('div', { className: 'sheet-header' },
       createEl('div', {},
-        createEl('h2', { id: 'sheet-listing-title', className: 'section-heading', text: `${cat.icon} ${cat.name}` }),
+        createEl('h2', { id: 'sheet-listing-title', className: 'section-heading', text: `${cat.icon} ${cat.name} (Mã tin #${listing.id})` }),
         createEl('span', {
           className: `pill ${listing.offerType === 'sell' ? 'pill-sell' : 'pill-green'}`,
-          text: listing.offerType === 'sell' ? 'Bán giá rẻ' : 'Cho miễn phí'
+          text: listing.offerType === 'sell' ? 'Bán giá rẻ tại ruộng' : 'Cho miễn phí 0đ'
         })
       ),
       closeBtn
@@ -872,17 +1116,17 @@ export function createMapView({
       ),
       createEl('p', {
         className: 'listing-note',
-        text: `Người liên hệ: ${listing.contactName}${listing.isProxyPost ? ' (đăng giúp hộ)' : ''}`
+        text: `👩‍🌾 Chủ tin liên hệ: ${listing.contactName}${listing.isProxyPost ? ' (đăng giúp hộ)' : ''}`
       })
     );
     if (listing.priceNote) {
-      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `Ghi chú giá: ${listing.priceNote}` }));
+      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `💰 Ghi chú giá: ${listing.priceNote}` }));
     }
     if (listing.locationNote) {
-      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `Mốc địa điểm: ${listing.locationNote}` }));
+      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `📍 Mốc địa điểm: ${listing.locationNote}` }));
     }
     if (listing.rawVoiceText) {
-      detailsBlock.appendChild(createEl('p', { className: 'field-hint', text: `Câu nói gốc: "${listing.rawVoiceText}"` }));
+      detailsBlock.appendChild(createEl('p', { className: 'field-hint', text: `🎙️ Câu nói gốc: "${listing.rawVoiceText}"` }));
     }
 
     const connectActions = createEl('div', { className: 'action-stack' });
@@ -901,7 +1145,7 @@ export function createMapView({
       if (telHref) {
         connectActions.appendChild(createEl('a', {
           className: 'btn btn-primary',
-          text: `Gọi điện ngay (${listing.contactPhone})`,
+          text: `📞 Gọi điện ngay (${listing.contactPhone})`,
           attrs: { href: telHref }
         }));
       }
@@ -910,7 +1154,7 @@ export function createMapView({
       if (zaloHref) {
         zaloAndDirRow.appendChild(createEl('a', {
           className: 'btn btn-secondary',
-          text: 'Mở Zalo',
+          text: '💬 Mở Zalo',
           attrs: { href: zaloHref, target: '_blank', rel: 'noopener noreferrer' }
         }));
       }
@@ -918,7 +1162,7 @@ export function createMapView({
       if (dirHref) {
         zaloAndDirRow.appendChild(createEl('a', {
           className: 'btn btn-secondary',
-          text: 'Chỉ đường',
+          text: '🧭 Chỉ đường Google Maps',
           attrs: { href: dirHref, target: '_blank', rel: 'noopener noreferrer' }
         }));
       }
@@ -1017,7 +1261,7 @@ export function createMapView({
     const reportBtn = createEl('button', {
       type: 'button',
       className: 'btn btn-subtle',
-      text: 'Báo tin sai / đã dọn',
+      text: '🚩 Báo tin sai / đã dọn',
       onClick: async () => {
         if (reportBtn.disabled) {
           return;
@@ -1094,6 +1338,93 @@ export function createMapView({
     );
   }
 
+  function updateCategoryCounts(sourceItems) {
+    const counts = new Map();
+    for (const cat of BYPRODUCT_CATEGORIES) {
+      counts.set(cat.id, 0);
+    }
+    for (const item of sourceItems) {
+      counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    }
+    const allSpan = categoryCountSpans.get('all');
+    if (allSpan) {
+      allSpan.textContent = `${sourceItems.length} tin`;
+    }
+    for (const cat of BYPRODUCT_CATEGORIES) {
+      const sp = categoryCountSpans.get(cat.id);
+      if (sp) {
+        sp.textContent = `${counts.get(cat.id) || 0} tin`;
+      }
+    }
+  }
+
+  function applyClientFiltersAndRender() {
+    const q = searchQuery.trim().toLowerCase();
+    let filtered = rawFetchedListings.filter((item) => {
+      if (filters.quickDry && item.moistureState !== 'dry') {
+        return false;
+      }
+      if (filters.quickTruck && item.accessRoad !== 'truck') {
+        return false;
+      }
+      if (q) {
+        const catObj = getByproductCategoryById(item.category);
+        const haystack = [
+          catObj ? catObj.name : '',
+          item.locationNote || '',
+          item.contactName || '',
+          item.priceNote || '',
+          item.rawVoiceText || '',
+          `#${item.id}`
+        ].join(' ').toLowerCase();
+        if (!haystack.includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (sortMode === 'newest') {
+      filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.id - a.id);
+    } else if (sortMode === 'urgent') {
+      filtered.sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
+    } else if (sortMode === 'qty_desc') {
+      filtered.sort((a, b) => (Number(b.estimatedKg) || 0) - (Number(a.estimatedKg) || 0));
+    } else if (sortMode === 'free_first') {
+      filtered.sort((a, b) => {
+        if (a.offerType === b.offerType) {
+          return (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999);
+        }
+        return a.offerType === 'free' ? -1 : 1;
+      });
+    }
+
+    listings = filtered;
+
+    const totalKg = listings.reduce((sum, item) => sum + (Number(item.estimatedKg) || 0), 0);
+    const freeCount = listings.filter((item) => item.offerType === 'free').length;
+    const co2Tons = (totalKg * 1.46) / 1000;
+    const regionName = getRegion().shortName;
+
+    kpiTotalCount.textContent = `${listings.length} tin`;
+    kpiTotalTons.textContent = `~${formatViNumber(totalKg / 1000, 1)} tấn`;
+    kpiFreeCount.textContent = `${freeCount} tin 0đ`;
+    kpiCo2Saved.textContent = `~${formatViNumber(co2Tons, 1)} tấn`;
+
+    liveSummaryBar.textContent = listings.length > 0
+      ? `Sàn đang mở ${listings.length} tin quanh ${regionName} (~${formatViNumber(totalKg / 1000, 1)} tấn • ${freeCount} tin cho 0đ)`
+      : `Chưa có nguồn phụ phẩm khớp bộ lọc quanh ${regionName}.`;
+
+    renderFlashSaleItems();
+    renderStateBox();
+    if (viewMode !== 'list') {
+      renderMapMarkers();
+    }
+    if (viewMode !== 'map') {
+      renderListItems();
+    }
+  }
+
   async function loadListings() {
     if (activeAbort) {
       activeAbort.abort();
@@ -1122,37 +1453,21 @@ export function createMapView({
       if (activeAbort !== controller) {
         return;
       }
-      const sorted = sortByDistance(items, origin.lat, origin.lng);
-      listings = sorted.filter((item) => {
-        if (filters.quickDry && item.moistureState !== 'dry') {
-          return false;
-        }
-        if (filters.quickTruck && item.accessRoad !== 'truck') {
-          return false;
-        }
-        return true;
-      });
-      const totalKg = listings.reduce((sum, item) => sum + (Number(item.estimatedKg) || 0), 0);
-      const freeCount = listings.filter((item) => item.offerType === 'free').length;
-      const regionName = getRegion().shortName;
-      liveSummaryBar.textContent = listings.length > 0
-        ? `🌾 ${listings.length} nguồn phụ phẩm quanh ${regionName} • ~${formatViNumber(totalKg / 1000, 1)} tấn • ${freeCount} điểm miễn phí 0đ`
-        : `Chưa có nguồn phụ phẩm khớp bộ lọc quanh ${regionName}.`;
+      rawFetchedListings = sortByDistance(items, origin.lat, origin.lng);
+      if (filters.category === 'all') {
+        updateCategoryCounts(rawFetchedListings);
+      }
       visibleCount = PAGE_SIZE;
       loading = false;
-      renderStateBox();
-      if (viewMode === 'map') {
-        renderMapMarkers();
-      } else {
-        renderListItems();
-      }
+      applyClientFiltersAndRender();
     } catch (err) {
       if (isAbortError(err) || activeAbort !== controller) {
         return;
       }
       loading = false;
+      rawFetchedListings = [];
       listings = [];
-      liveSummaryBar.textContent = 'Không thể tải dữ liệu trực tuyến — Công cụ Tính giá Offline vẫn sẵn sàng.';
+      liveSummaryBar.textContent = 'Không thể tải dữ liệu trực tuyến — Công cụ Tính giá vẫn sẵn sàng không cần mạng.';
       isOfflineError = Boolean(err?.isOffline || err?.isNetworkError || !globalThis.navigator?.onLine);
       errorMessage = err?.message || 'Không thể tải danh sách phụ phẩm.';
       renderStateBox();
@@ -1211,9 +1526,9 @@ export function createMapView({
     onShow() {
       if (!mounted) {
         mounted = true;
-        setViewMode('map');
+        setViewMode('both');
         loadListings();
-      } else if (viewMode === 'map' && mapInstance) {
+      } else if (viewMode !== 'list' && mapInstance) {
         setTimeout(() => mapInstance.invalidateSize(), 50);
       }
     },
@@ -1234,6 +1549,39 @@ export function createMapView({
     refresh() {
       if (mounted) {
         loadListings();
+      }
+    },
+    applyExternalSearch({ category, offerType, query, scrollToCatalog } = {}) {
+      let needReload = false;
+      if (typeof category === 'string' && filters.category !== category) {
+        filters.category = category;
+        categorySelect.value = category;
+        const allCards = byproductCardsRow.querySelectorAll('.byproduct-3d-card');
+        for (const c of allCards) {
+          c.classList.toggle('is-active-3d', c.getAttribute('data-category-id') === category);
+        }
+        needReload = true;
+      }
+      if (typeof offerType === 'string' && filters.offerType !== offerType) {
+        filters.offerType = offerType;
+        offerSelect.value = offerType;
+        needReload = true;
+      }
+      if (typeof query === 'string') {
+        searchQuery = query;
+        localSearchInput.value = query;
+      }
+      syncQuickFilterButtons();
+      if (needReload) {
+        loadListings();
+      } else {
+        applyClientFiltersAndRender();
+      }
+      if (scrollToCatalog) {
+        const catSection = document.getElementById('mall-all-listings-section');
+        if (catSection) {
+          catSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
     }
   };

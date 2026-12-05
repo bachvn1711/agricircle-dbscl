@@ -53,7 +53,7 @@ async function startTestApp(options = {}) {
 }
 
 async function resolveDomainIds() {
-  let congUnit = 'cong-nam-bo';
+  let saoUnit = 'sao';
   let romCategory = 'rom-ra';
   let kgUnit = 'kg';
   for (const rel of ['../src/shared/units.js', '../src/shared/crops.js']) {
@@ -63,8 +63,8 @@ async function resolveDomainIds() {
         const list = Array.isArray(val) ? val : (val && typeof val === 'object' ? Object.values(val) : []);
         for (const item of list) {
           if (item && typeof item === 'object' && typeof item.id === 'string') {
-            if (/cong/i.test(item.id) || (/unit/i.test(exportName) && (item.areaM2 === 1000 || item.m2 === 1000))) {
-              congUnit = item.id;
+            if (/^sao$/i.test(item.id) || (/unit/i.test(exportName) && (item.areaM2 === 1000 || item.m2 === 1000))) {
+              saoUnit = item.id;
             }
             if (item.id === 'kg') {
               kgUnit = item.id;
@@ -76,8 +76,8 @@ async function resolveDomainIds() {
         }
         if (val && typeof val === 'object' && !Array.isArray(val)) {
           for (const key of Object.keys(val)) {
-            if (/cong/i.test(key)) {
-              congUnit = key;
+            if (/^sao$/i.test(key)) {
+              saoUnit = key;
             }
             if (/rom/i.test(key)) {
               romCategory = key;
@@ -88,7 +88,7 @@ async function resolveDomainIds() {
     } catch {
     }
   }
-  return { congUnit, romCategory, kgUnit };
+  return { saoUnit, romCategory, kgUnit };
 }
 
 async function httpJson(url, options = {}) {
@@ -189,7 +189,7 @@ function buildListingPayload(ids, overrides = {}) {
     offerType: 'free',
     priceNote: '',
     rawQuantity: 2,
-    rawUnit: ids.congUnit,
+    rawUnit: ids.saoUnit,
     lat: 10.0452,
     lng: 105.7469,
     locationNote: 'Gan dinh lang Binh Thuy',
@@ -300,7 +300,7 @@ test('R1 R10 R14 static allowlist serves /, shared, leaflet, blocks traversal an
   }
 });
 
-test('R2 R10 POST /api/listings computes 2 cong rom-ra = 1111 kg, stores rawVoiceText, hides secrets, sorts Haversine, enforces idempotency, 5-active cap, and input bounds', { timeout: 15000 }, async () => {
+test('R2 R10 POST /api/listings computes 2 sao rom-ra = 1111 kg, stores rawVoiceText, hides secrets, sorts Haversine, enforces idempotency, 5-active cap, and input bounds', { timeout: 15000 }, async () => {
   let fakeNow = 1_750_000_000_000;
   const ctx = await startTestApp({ now: () => fakeNow });
   try {
@@ -309,7 +309,7 @@ test('R2 R10 POST /api/listings computes 2 cong rom-ra = 1111 kg, stores rawVoic
       method: 'POST',
       body: buildListingPayload(ids, {
         estimatedKg: 99999,
-        rawVoiceText: 'Toi co 2 cong rom ra o gan dinh lang',
+        rawVoiceText: 'Toi co 2 sao rom ra o Ap 1 Xuan Duong',
         isProxyPost: true,
         locationNote: "'; DROP TABLE listings; --",
         lat: 10.1000,
@@ -321,7 +321,7 @@ test('R2 R10 POST /api/listings computes 2 cong rom-ra = 1111 kg, stores rawVoic
     assert.ok(Number.isSafeInteger(created.id) && created.id > 0);
     assert.match(created.shortCode, /^[0-9A-HJKMNP-TV-Z]{4}$/);
     assert.equal(created.estimatedKg, 1111);
-    assert.equal(created.rawVoiceText, 'Toi co 2 cong rom ra o gan dinh lang');
+    assert.equal(created.rawVoiceText, 'Toi co 2 sao rom ra o Ap 1 Xuan Duong');
     assert.equal(created.isProxyPost, true);
 
     const nearRes = await httpJson(`${ctx.baseUrl}/api/listings`, {
@@ -332,7 +332,7 @@ test('R2 R10 POST /api/listings computes 2 cong rom-ra = 1111 kg, stores rawVoic
         rawUnit: ids.kgUnit,
         lat: 10.0452,
         lng: 105.7469,
-        locationNote: 'Ngay cho Noi'
+        locationNote: 'Ngay cho Xuan Duong'
       })
     });
     assert.ok(nearRes.status === 200 || nearRes.status === 201);
@@ -347,7 +347,7 @@ test('R2 R10 POST /api/listings computes 2 cong rom-ra = 1111 kg, stores rawVoic
     assert.equal(feed[1].id, created.id);
     assert.equal(feed[1].estimatedKg, 1111);
     assert.equal(feed[1].locationNote, "'; DROP TABLE listings; --");
-    assert.equal(feed[1].rawVoiceText, 'Toi co 2 cong rom ra o gan dinh lang');
+    assert.equal(feed[1].rawVoiceText, 'Toi co 2 sao rom ra o Ap 1 Xuan Duong');
     assertNoListingSecrets(feed[0]);
     assertNoListingSecrets(feed[1]);
 
@@ -764,7 +764,7 @@ test('R10 R11 POST /api/metrics/calculation and GET /api/impact enforce bounds, 
     })).json);
     const l2 = extractCreatedListing((await httpJson(`${ctx.baseUrl}/api/listings`, {
       method: 'POST',
-      body: buildListingPayload(ids, { contactPhone: '0913333002', rawQuantity: 2, rawUnit: ids.congUnit, expiryDays: 3 })
+      body: buildListingPayload(ids, { contactPhone: '0913333002', rawQuantity: 2, rawUnit: ids.saoUnit, expiryDays: 3 })
     })).json);
     await httpJson(`${ctx.baseUrl}/api/listings`, {
       method: 'POST',

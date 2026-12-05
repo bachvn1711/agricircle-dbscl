@@ -1,0 +1,17 @@
+name: Keep Alive
+
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping AgriCircle Render Health Endpoint
+        run: curl -fsS --max-time 60 --retry 2 --retry-delay 5 https://agricircle-dbscl.onrender.com/api/health

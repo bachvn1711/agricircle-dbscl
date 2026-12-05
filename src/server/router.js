@@ -97,6 +97,11 @@ export function createRouteTable() {
   return {
     api: [
       { method: 'GET', pattern: createPattern('/api/health'), name: 'health' },
+      { method: 'HEAD', pattern: createPattern('/api/health'), name: 'health' },
+      { method: 'GET', pattern: createPattern('/health'), name: 'health' },
+      { method: 'HEAD', pattern: createPattern('/health'), name: 'health' },
+      { method: 'GET', pattern: createPattern('/healthz'), name: 'health' },
+      { method: 'HEAD', pattern: createPattern('/healthz'), name: 'health' },
       { method: 'GET', pattern: createPattern('/api/crops'), name: 'getCrops' },
       { method: 'GET', pattern: createPattern('/api/listings'), name: 'getListings' },
       { method: 'POST', pattern: createPattern('/api/listings'), name: 'createListing' },

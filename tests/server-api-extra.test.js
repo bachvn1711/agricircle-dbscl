@@ -163,7 +163,7 @@ test('Report endpoint safely handles raw UTF-8 emoji voter cookie and ASCII forg
         offerType: 'free',
         priceNote: '',
         rawQuantity: 2,
-        rawUnit: 'cong_nam_bo',
+        rawUnit: 'sao',
         lat: 10.0452,
         lng: 105.7469,
         locationNote: 'Gan cho',
@@ -524,6 +524,25 @@ test('POST /api/listings rejects non-application/json with 415 and reportListing
       body: '{}'
     });
     assert.equal(report409.status, 409);
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test('Health endpoints support both GET and HEAD on /api/health, /health, and /healthz', async () => {
+  const ctx = await startExtraApp();
+  try {
+    for (const ep of ['/api/health', '/health', '/healthz']) {
+      const getRes = await fetch(`${ctx.baseUrl}${ep}`);
+      assert.equal(getRes.status, 200);
+      const body = await getRes.json();
+      assert.equal(body.ok, true);
+
+      const headRes = await fetch(`${ctx.baseUrl}${ep}`, { method: 'HEAD' });
+      assert.equal(headRes.status, 200);
+      const headText = await headRes.text();
+      assert.equal(headText, '');
+    }
   } finally {
     await ctx.cleanup();
   }

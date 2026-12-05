@@ -7,7 +7,7 @@ export const CROCKFORD_BASE32_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const MAX_ACTIVE_LISTINGS_PER_PHONE = 5;
 export const MAX_CALC_FLUSH_DELTA = 500;
 export const MAX_KG_LIMIT = 100_000;
-export const ACCESS_ROADS = ['truck', 'tricycle', 'boat'];
+export const ACCESS_ROADS = ['truck', 'tricycle', 'tractor'];
 export const DEFAULT_ACCESS_ROAD = 'truck';
 export const MOISTURE_STATES = ['dry', 'humid', 'wet'];
 export const DEFAULT_MOISTURE_STATE = 'dry';
@@ -169,7 +169,7 @@ export function validateCreateListing(input) {
   let accessRoad = DEFAULT_ACCESS_ROAD;
   if (input.accessRoad !== undefined && input.accessRoad !== null) {
     if (!isValidAccessRoad(input.accessRoad)) {
-      return fail('Phương tiện tiếp cận không hợp lệ (xe tải, xe ba gác, ghe xuồng)');
+      return fail('Phương tiện tiếp cận không hợp lệ (xe tải, xe ba gác, xe máy cày)');
     }
     accessRoad = input.accessRoad;
   }
@@ -347,7 +347,7 @@ export function validateAdminPatchListing(input) {
 
   if (Object.hasOwn(input, 'accessRoad')) {
     if (!isValidAccessRoad(input.accessRoad)) {
-      return fail('Phương tiện tiếp cận không hợp lệ (xe tải, xe ba gác, ghe xuồng)');
+      return fail('Phương tiện tiếp cận không hợp lệ (xe tải, xe ba gác, xe máy cày)');
     }
     value.accessRoad = input.accessRoad;
   }

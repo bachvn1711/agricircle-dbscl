@@ -135,12 +135,12 @@ export function createImpactView({
     focalBlock.hidden = false;
     statsList.hidden = false;
 
-    const equivCong = Math.max(0, Math.round((Number(metrics.totalKgDiverted) || 0) / 556));
+    const equivSao = Math.max(0, Math.round((Number(metrics.totalKgDiverted) || 0) / 556));
     const equivTrees = Math.max(0, Math.round((Number(metrics.estimatedCo2SavedKg) || 0) / 22));
     const bentoGrid = createEl('div', { className: 'eco-bento-grid' },
       createEl('div', { className: 'eco-bento-card' },
-        createEl('span', { className: 'eco-bento-val', text: `🌾 ~${formatViNumber(equivCong, 0)} công` }),
-        createEl('span', { className: 'eco-bento-lbl', text: 'Diện tích ruộng sạch khói đốt đồng' })
+        createEl('span', { className: 'eco-bento-val', text: `🌾 ~${formatViNumber(equivSao, 0)} sào` }),
+        createEl('span', { className: 'eco-bento-lbl', text: 'Diện tích ruộng/rẫy sạch khói đốt' })
       ),
       createEl('div', { className: 'eco-bento-card' },
         createEl('span', { className: 'eco-bento-val', text: `🌳 ~${formatViNumber(equivTrees, 0)} cây` }),
@@ -155,7 +155,7 @@ export function createImpactView({
       bentoGrid,
       createEl('p', {
         className: 'listing-note',
-        text: `🌱 Ý nghĩa thực tế: Tương đương dọn sạch khoảng ${formatViNumber(equivCong, 0)} công ruộng rơm rạ và lượng CO₂ hấp thụ của ~${formatViNumber(equivTrees, 0)} cây xanh trưởng thành trong 1 năm.`
+        text: `🌱 Số liệu trên tính theo ${formatViNumber(metrics.collectedListings, 0)} lô đã xác nhận thu gom thực tế (hiện còn ${formatViNumber(metrics.activeListings, 0)} tin đang mở trên sàn chờ bà con tới bốc), tương đương dọn sạch ~${formatViNumber(equivSao, 0)} sào ruộng rẫy và lượng CO₂ hấp thụ của ~${formatViNumber(equivTrees, 0)} cây xanh trong 1 năm.`
       })
     );
 

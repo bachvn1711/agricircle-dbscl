@@ -92,7 +92,7 @@ try {
   const newListingPayload = {
     category: 'rom-ra',
     rawQuantity: 2,
-    rawUnit: 'cong_nam_bo',
+    rawUnit: 'sao',
     offerType: 'free',
     lat: 10.725,
     lng: 106.985,

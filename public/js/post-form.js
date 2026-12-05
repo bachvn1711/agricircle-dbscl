@@ -105,7 +105,7 @@ export function createPostFormView({
     className: 'textarea-input',
     attrs: {
       maxlength: String(VOICE_TEXT_MAX_CODEPOINTS),
-      placeholder: 'Ví dụ: Tôi có 2 công rơm rạ ở gần đình làng, cho không, cần dọn trong 2 ngày'
+      placeholder: 'Ví dụ: Tôi có 2 sào rơm rạ ở Ấp 1 gần chợ Xuân Đường, cho không, cần dọn trong 2 ngày'
     }
   });
   voiceTextarea.value = state.rawVoiceText;
@@ -115,9 +115,9 @@ export function createPostFormView({
     text: 'Phân tích câu nói'
   });
   const SAMPLE_VOICE_PHRASES = [
-    { label: '💬 Mẫu 1: 2 công rơm khô cho không', text: 'Tôi có 2 công rơm khô ở gần chợ Xuân Đường, cho miễn phí, cần dọn trong 2 ngày' },
-    { label: '💬 Mẫu 2: 1 tấn thân bắp nuôi bò', text: 'Tôi có 1 tấn thân bắp ở ấp Suối Sóc cho không cần dọn trong 3 ngày' },
-    { label: '💬 Mẫu 3: 15 bao vỏ bưởi ủ phân', text: 'Tôi có 15 bao tải vỏ bưởi ở xã Cẩm Đường cho miễn phí' }
+    { label: '💬 Mẫu 1: 2 sào rơm khô cho không', text: 'Tôi có 2 sào rơm khô ở Ấp 1 gần chợ Xuân Đường, cho miễn phí, cần dọn trong 2 ngày' },
+    { label: '💬 Mẫu 2: 1 tấn thân bắp nuôi bò', text: 'Tôi có 1 tấn thân bắp ở Ấp Suối Sóc cho không cần dọn trong 3 ngày' },
+    { label: '💬 Mẫu 3: 15 bao vỏ bưởi ủ phân', text: 'Tôi có 15 bao tải vỏ bưởi ở Ấp Cẩm Đường cho miễn phí' }
   ];
   const sampleChipsRow = createEl('div', { className: 'quick-filter-row' });
   for (const sample of SAMPLE_VOICE_PHRASES) {
@@ -242,9 +242,9 @@ export function createPostFormView({
   }
 
   const QUICK_QTY_CHIPS = [
-    { label: '🌾 1 Công (~556 kg)', qty: 1, unit: 'cong_nam_bo' },
-    { label: '🌾 2 Công (~1.111 kg)', qty: 2, unit: 'cong_nam_bo', isDefault: true },
-    { label: '🌾 5 Công (~2.778 kg)', qty: 5, unit: 'cong_nam_bo' },
+    { label: '🌾 1 Sào (~556 kg)', qty: 1, unit: 'sao' },
+    { label: '🌾 2 Sào (~1.111 kg)', qty: 2, unit: 'sao', isDefault: true },
+    { label: '🛺 1 Xe ba gác (~300 kg)', qty: 1, unit: 'xe_ba_gac' },
     { label: '📦 1 Tấn (1.000 kg)', qty: 1, unit: 'tan' }
   ];
   const quickQtyRow = createEl('div', { className: 'quick-qty-grid' });
@@ -274,7 +274,7 @@ export function createPostFormView({
   const ACCESS_ROAD_OPTIONS = [
     { id: 'truck', label: '🚛 Xe tải vào tận nơi' },
     { id: 'tricycle', label: '🛺 Xe ba gác / Đường đan' },
-    { id: 'boat', label: '🚜 Máy cày / Ghe đường nhỏ' }
+    { id: 'tractor', label: '🚜 Xe máy cày / Đường đất' }
   ];
   const accessRoadRow = createEl('div', { className: 'road-grid' });
   const accessRoadButtons = new Map();
@@ -429,7 +429,7 @@ export function createPostFormView({
     id: 'post-location-note',
     className: 'text-input',
     type: 'text',
-    attrs: { maxlength: '200', placeholder: 'Ví dụ: Gần đình làng, đầu cầu kênh 3' }
+    attrs: { maxlength: '200', placeholder: 'Ví dụ: Gần chợ Xuân Đường, ngã 3 Suối Nhạn' }
   });
   locationNoteInput.value = state.locationNote;
 
@@ -466,7 +466,7 @@ export function createPostFormView({
     id: 'post-contact-name',
     className: 'text-input',
     type: 'text',
-    attrs: { maxlength: '80', autocomplete: 'name', placeholder: 'Ví dụ: Chú Ba hoặc Hộ cô Tư' }
+    attrs: { maxlength: '80', autocomplete: 'name', placeholder: 'Ví dụ: Chú Năm hoặc Hộ chị Phương' }
   });
   contactNameInput.value = state.contactName;
   const contactPhoneInput = createEl('input', {
@@ -499,7 +499,7 @@ export function createPostFormView({
   const submitBtn = createEl('button', {
     type: 'submit',
     className: 'btn btn-primary btn-submit-large',
-    text: 'Đồng ý Đăng lên Bản đồ ngay 🚀'
+    text: 'Đăng tin lên bản đồ'
   });
 
   const formEl = createEl('form', {},

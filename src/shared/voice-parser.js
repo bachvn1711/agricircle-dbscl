@@ -24,9 +24,7 @@ const BOUNDARY_START = '(?:^|[\\s,;:.!?()\\/\\-])';
 const BOUNDARY_END = '(?=$|[\\s,;:.!?()\\/\\-])';
 
 const UNIT_KEYWORDS = [
-  { unit: 'cong_nam_bo', phrases: ['công nam bộ', 'công đất', 'công tầm cắt', 'công'] },
-  { unit: 'sao_trung_bo', phrases: ['sào trung bộ', 'sào trung'] },
-  { unit: 'sao_bac_bo', phrases: ['sào bắc bộ', 'sào bắc', 'sào'] },
+  { unit: 'sao', phrases: ['sào đất', 'sào rẫy', 'sào ruộng', 'sào'] },
   { unit: 'xe_ba_gac', phrases: ['xe ba gác', 'ba gác', 'xe lôi', 'xe'] },
   { unit: 'bao_tai', phrases: ['bao tải', 'bì', 'bao'] },
   { unit: 'tan', phrases: ['tấn'] },
@@ -199,25 +197,17 @@ function extractQuantityAndUnit(normalized, regionId) {
       const parsedQty = parseQuantityPhrase(match[1]);
       if (parsedQty !== null && parsedQty > 0) {
         const finalQty = match[2] ? parsedQty + 0.5 : parsedQty;
-        let resolvedUnit = unit;
-        if (phrase === 'sào' && regionId === 'mien_trung') {
-          resolvedUnit = 'sao_trung_bo';
-        }
-        return { rawQuantity: finalQty, rawUnit: resolvedUnit };
+        return { rawQuantity: finalQty, rawUnit: unit };
       }
     }
   }
 
   for (const { unit, phrase } of ALL_UNIT_PHRASES) {
-    if (phrase === 'bao' || phrase === 'công' || phrase === 'xe') {
+    if (phrase === 'bao' || phrase === 'xe') {
       continue;
     }
     if (containsWholePhrase(normalized, phrase)) {
-      let resolvedUnit = unit;
-      if (phrase === 'sào' && regionId === 'mien_trung') {
-        resolvedUnit = 'sao_trung_bo';
-      }
-      return { rawQuantity: null, rawUnit: resolvedUnit };
+      return { rawQuantity: null, rawUnit: unit };
     }
   }
 

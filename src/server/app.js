@@ -501,9 +501,17 @@ export async function createApp({
     const apiMatch = matchApiRoute(routeTable, method, pathname);
     if (apiMatch) {
       switch (apiMatch.name) {
-        case 'health':
-          sendJson(res, 200, { ok: true, now: now() });
+        case 'health': {
+          const payload = JSON.stringify({ ok: true, now: now() });
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Length': Buffer.byteLength(payload, 'utf8')
+          });
+          res.end(method === 'HEAD' ? undefined : payload);
           return;
+        }
 
         case 'getCrops':
           sendJson(res, 200, { crops: getCropsWithOverrides(db) });

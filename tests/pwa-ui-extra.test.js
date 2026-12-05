@@ -702,7 +702,7 @@ describe('pwa-ui extra edge cases and security helpers', () => {
       offerType: 'free',
       priceNote: '',
       rawQuantity: 2,
-      rawUnit: 'cong_nam_bo',
+      rawUnit: 'sao',
       estimatedKg: 1111,
       locationNote: 'Gan dinh lang',
       contactName: 'Chu Hai',
@@ -755,7 +755,7 @@ describe('pwa-ui extra edge cases and security helpers', () => {
     ensureWebRootImportHook();
     const { document, rootBody } = createFakeDom();
     const { getRegionById } = await import('../src/shared/regions.js');
-    let currentRegionId = 'dbscl';
+    let currentRegionId = 'xuan_duong';
     let pendingGpsSuccess = null;
 
     await withPatchedGlobals({
@@ -801,12 +801,12 @@ describe('pwa-ui extra edge cases and security helpers', () => {
       assert.doesNotMatch(container.textContent, /Đã định vị tại 21\.0285/);
 
       gpsBtn.click();
-      currentRegionId = 'mien_bac';
+      currentRegionId = 'xuan_duong';
       view.onRegionChanged();
-      pendingGpsSuccess({ coords: { latitude: 10.0452, longitude: 105.7469 } });
+      pendingGpsSuccess({ coords: { latitude: 10.7482, longitude: 107.1825 } });
       await new Promise((r) => setTimeout(r, 15));
 
-      assert.doesNotMatch(container.textContent, /Đã định vị tại 10\.0452/);
+      assert.doesNotMatch(container.textContent, /Đã định vị tại 10\.7482/);
     });
   });
 
@@ -845,7 +845,7 @@ describe('pwa-ui extra edge cases and security helpers', () => {
       rootBody.appendChild(container);
       createPostFormView({
         container,
-        getRegion: () => getRegionById('dbscl'),
+        getRegion: () => getRegionById('xuan_duong'),
         onListingCreated: () => {},
         onNavigateMap: () => {}
       });

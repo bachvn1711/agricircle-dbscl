@@ -16,4 +16,9 @@ dist/
 coverage/
 temp_video_build/
 *.mp3
+.playwright-cli/
+tmp-*.db
+tmp-*.db-*
+~$*.docx
+*.tmp
 

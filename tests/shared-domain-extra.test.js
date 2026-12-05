@@ -37,8 +37,8 @@ test('prototype keys and degenerate inputs never leak Object.prototype members',
 });
 
 test('convertToKg supports both object and positional signatures and guards non-finite inputs', () => {
-  assert.equal(convertToKg('rom-ra', 2, 'cong_nam_bo'), 1111);
-  assert.equal(convertToKg({ category: 'rom-ra', rawQuantity: 2, rawUnit: 'cong_nam_bo' }), 1111);
+  assert.equal(convertToKg('rom-ra', 2, 'sao'), 1111);
+  assert.equal(convertToKg({ category: 'rom-ra', rawQuantity: 2, rawUnit: 'sao' }), 1111);
   assert.equal(convertToKg('rom-ra', 0, 'kg'), 0);
   assert.equal(convertToKg('rom-ra', -5, 'kg'), 0);
   assert.equal(convertToKg('rom-ra', Number.NaN, 'kg'), 0);
@@ -120,9 +120,9 @@ test('parseVoiceInput avoids Vietnamese substring traps and parses compound phra
   assert.equal(verbTrap.offerType, 'free');
   assert.equal(verbTrap.locationNote, 'ở gần chợ nổi');
 
-  const suffixHalf = parseVoiceInput('hai công rưỡi rơm rạ');
+  const suffixHalf = parseVoiceInput('hai sào rưỡi rơm rạ');
   assert.equal(suffixHalf.rawQuantity, 2.5);
-  assert.equal(suffixHalf.rawUnit, 'cong_nam_bo');
+  assert.equal(suffixHalf.rawUnit, 'sao');
 });
 
 test('validation preserves CSV test payloads and rejects undefined fields, overflow kg, and control chars in PIN', () => {
@@ -224,6 +224,6 @@ test('regression: voice-parser anchors expiry regexes, supports chục/trăm + m
   assert.equal(skipInvalidPhraseMatch.rawQuantity, 15);
   assert.equal(skipInvalidPhraseMatch.rawUnit, 'kg');
 
-  assert.equal(parseVoiceInput('Hiện  tại tôi có 2 công rơm rạ').locationNote, '');
-  assert.equal(parseVoiceInput('Hiện\t\ttại tôi có 2 công rơm ở gần chợ nổi').locationNote, 'ở gần chợ nổi');
+  assert.equal(parseVoiceInput('Hiện  tại tôi có 2 sào rơm rạ').locationNote, '');
+  assert.equal(parseVoiceInput('Hiện\t\ttại tôi có 2 sào rơm ở gần chợ Xuân Đường').locationNote, 'ở gần chợ Xuân Đường');
 });

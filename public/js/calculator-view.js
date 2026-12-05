@@ -551,7 +551,7 @@ export function createCalculatorView({
 
     const effectivePercent = formatViNumber(validation.value.dailyDecayRate * result.kFactor * 100, 2);
     formulaDetails.replaceChildren(
-      createEl('summary', { text: 'Cách tính chi tiết (Dành cho bà con & Giám khảo)' }),
+      createEl('summary', { text: 'Cách tính chi tiết để bà con dễ kiểm tra' }),
       createEl('div', { className: 'field-group' },
         createEl('p', {
           className: 'listing-note',
