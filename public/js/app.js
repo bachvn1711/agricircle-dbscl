@@ -67,7 +67,7 @@ function renderStatusStrip() {
   const isOffline = globalThis.navigator?.onLine === false;
   if (netPill) {
     netPill.className = `net-pill ${isOffline ? 'is-offline' : 'is-online'}`;
-    netPill.textContent = isOffline ? '🟠 Ngoại tuyến' : '🟢 Trực tuyến';
+    netPill.textContent = isOffline ? 'Đang mất mạng' : 'Đã kết nối';
   }
   const pendingCalc = getPendingCalcCount(storage);
   const host = globalThis.location?.hostname || '';

@@ -24,22 +24,22 @@ const PAGE_SIZE = 24;
 
 export function getAccessRoadLabel(road) {
   if (road === 'tricycle') {
-    return '🛺 Xe ba gác / Đường đan';
+    return 'Xe ba gác vào được (đường đan)';
   }
   if (road === 'tractor') {
-    return '🚜 Xe máy cày / Đường đất';
+    return 'Chỉ máy cày vào được (đường đất)';
   }
-  return '🚛 Xe tải vào tận nơi';
+  return 'Xe tải vào tận nơi';
 }
 
 export function getAccessRoadShortLabel(road) {
   if (road === 'tricycle') {
-    return '🛺 Xe ba gác';
+    return 'Ba gác vào được';
   }
   if (road === 'tractor') {
-    return '🚜 Máy cày';
+    return 'Chỉ máy cày vào';
   }
-  return '🚛 Xe tải tận nơi';
+  return 'Xe tải vào được';
 }
 
 export function getAccessRoadPillClass(road) {
@@ -54,22 +54,22 @@ export function getAccessRoadPillClass(road) {
 
 export function getMoistureLabel(state) {
   if (state === 'humid') {
-    return '⛅ Hơi ẩm (Cắt 1-2 ngày)';
+    return 'Hơi ẩm (cắt được 1–2 ngày)';
   }
   if (state === 'wet') {
-    return '🌧️ Ướt dầm mưa (Làm phân)';
+    return 'Ướt mưa (hợp để ủ phân)';
   }
-  return '☀️ Khô ráo (Vừa cắt, sạch)';
+  return 'Khô ráo (vừa cắt, sạch)';
 }
 
 export function getMoistureShortLabel(state) {
   if (state === 'humid') {
-    return '⛅ Hơi ẩm';
+    return 'Hơi ẩm';
   }
   if (state === 'wet') {
-    return '🌧️ Ướt mưa';
+    return 'Ướt mưa';
   }
-  return '☀️ Khô ráo';
+  return 'Khô ráo';
 }
 
 export function getMoisturePillClass(state) {
@@ -187,28 +187,31 @@ function formatDistanceLabel(distanceKm) {
   return `Cách ${formatViNumber(distanceKm, 1)} km`;
 }
 
+const HONORIFICS = new Set(['cô', 'chú', 'anh', 'chị', 'bác', 'ông', 'bà', 'em', 'dì', 'cậu', 'thím', 'mợ', 'dượng']);
+const AVATAR_TONES = ['#9E4A26', '#3B6B2F', '#8A5D3B', '#3F7A72', '#9A6B14', '#6B5A8A'];
+
+function getNameInitial(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return '?';
+  }
+  const meaningful = words.length > 1 && HONORIFICS.has(words[0].toLowerCase()) ? words[1] : words[0];
+  return meaningful.charAt(0).toUpperCase();
+}
+
+function getAvatarTone(name) {
+  let hash = 0;
+  for (const ch of String(name || '')) {
+    hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  }
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
 function cleanLocationNote(note) {
   if (typeof note !== 'string') {
     return '';
   }
   return note.replace(/\s*\(Mã tin #\d+\)\s*$/i, '').trim();
-}
-
-function getCategoryVisualTheme(catId) {
-  switch (catId) {
-    case 'rom-ra':
-      return { bg: '#F4F1E1', accent: '#92400E', tag: 'Làm nấm • Đệm chuồng • Ủ phân' };
-    case 'than-bap':
-      return { bg: '#E7F4EB', accent: '#14532D', tag: 'Thức ăn xanh bò sữa & dê' };
-    case 'vo-trau-vo-qua':
-      return { bg: '#E6F4F1', accent: '#0F766E', tag: 'Ủ phân compost • Lót chuồng' };
-    case 'ba-mia-ba-san':
-      return { bg: '#EBF2FA', accent: '#1E40AF', tag: 'Giàu chất xơ • Chăn nuôi gia súc' };
-    case 'rau-cu-qua':
-      return { bg: '#FDF0EE', accent: '#991B1B', tag: 'Chăn nuôi cá • Ủ đạm sinh học' };
-    default:
-      return { bg: '#EEF3EC', accent: '#374A3B', tag: 'Tái sử dụng tại đồng ruộng' };
-  }
 }
 
 export function createMapView({
@@ -251,23 +254,27 @@ export function createMapView({
   let markerLayer = null;
   let originMarker = null;
 
-  const kpiTotalCount = createEl('span', { className: 'mall-kpi-num', text: '0' });
-  const kpiTotalTons = createEl('span', { className: 'mall-kpi-num', text: '0 tấn' });
-  const kpiFreeCount = createEl('span', { className: 'mall-kpi-num sr-only', text: '0 tin' });
-  const kpiCo2Saved = createEl('span', { className: 'mall-kpi-num', text: '0 tấn CO₂' });
+  const kpiTotalCount = createEl('span', { className: 'mall-kpi-num', text: '…' });
+  const kpiTotalTons = createEl('span', { className: 'mall-kpi-num', text: '…' });
+  const kpiFreeCount = createEl('span', { className: 'mall-kpi-num sr-only', text: '' });
+  const kpiCo2Saved = createEl('span', { className: 'mall-kpi-num', text: '…' });
 
   const heroMainBanner = createEl('div', { className: 'mall-hero-main' },
     createEl('div', { className: 'mall-hero-copy' },
-      createEl('h1', { id: 'heading-map', className: 'mall-hero-title', text: 'Sàn kết nối phụ phẩm nông nghiệp Xã Xuân Đường' }),
+      createEl('p', { className: 'hero-eyebrow', text: 'Xã Xuân Đường · Đồng Nai' }),
+      createEl('h1', { id: 'heading-map', className: 'mall-hero-title' },
+        'Rơm rạ, thân bắp dư ra — ',
+        createEl('span', { className: 'hero-mark', text: 'có người cần.' })
+      ),
       createEl('p', {
         className: 'mall-hero-desc',
-        text: 'Lấy trực tiếp rơm rạ, thân bắp, vỏ trấu tại ruộng không qua trung gian.'
+        text: 'Nhà nào có phụ phẩm thì đăng lên. Ai nuôi bò, trồng nấm hay ủ phân thì gọi thẳng cho chủ ruộng, hẹn giờ đến lấy — không qua trung gian, nhiều tin cho không.'
       }),
       createEl('div', { className: 'mall-hero-cta-row' },
         createEl('button', {
           type: 'button',
           className: 'btn-mall-hero-primary',
-          text: 'Xem nguồn sẵn có',
+          text: 'Xem tin gần tôi',
           onClick: () => {
             const catSection = document.getElementById('mall-all-listings-section');
             if (catSection) {
@@ -278,13 +285,13 @@ export function createMapView({
         createEl('button', {
           type: 'button',
           className: 'btn-mall-hero-secondary',
-          text: 'Đăng tin nhanh',
+          text: 'Tôi có phụ phẩm',
           onClick: () => onNavigatePost()
         }),
         createEl('button', {
           type: 'button',
           className: 'btn-mall-hero-outline',
-          text: '🗺️ Bản đồ',
+          text: 'Mở bản đồ',
           onClick: () => {
             setViewMode('both');
             const mapEl = document.getElementById('map-canvas');
@@ -298,15 +305,15 @@ export function createMapView({
     createEl('div', { className: 'mall-kpi-strip' },
       createEl('div', { className: 'mall-kpi-box' },
         kpiTotalCount,
-        createEl('span', { className: 'mall-kpi-label', text: 'Đang mở' })
+        createEl('span', { className: 'mall-kpi-label', text: 'tin đang chờ người lấy' })
       ),
       createEl('div', { className: 'mall-kpi-box' },
         kpiTotalTons,
-        createEl('span', { className: 'mall-kpi-label', text: 'Sản lượng' })
+        createEl('span', { className: 'mall-kpi-label', text: 'phụ phẩm các loại' })
       ),
       createEl('div', { className: 'mall-kpi-box' },
         kpiCo2Saved,
-        createEl('span', { className: 'mall-kpi-label', text: 'Giảm CO₂' })
+        createEl('span', { className: 'mall-kpi-label', text: 'CO₂ bớt thải nếu không đốt' })
       )
     ),
     kpiFreeCount
@@ -314,7 +321,7 @@ export function createMapView({
 
   const liveSummaryBar = createEl('div', {
     className: 'live-summary-bar',
-    text: 'Đang kết nối sàn phụ phẩm Xã Xuân Đường...'
+    text: 'Đang tải tin quanh Xuân Đường…'
   });
 
   const headerBlock = createEl('div', { className: 'mall-hero-wrapper' },
@@ -325,7 +332,7 @@ export function createMapView({
   const categoryCountSpans = new Map();
   const byproductCardsRow = createEl('div', { className: 'byproduct-3d-carousel mall-category-grid' });
 
-  const allCountSpan = createEl('span', { className: 'mall-cat-count', text: 'Tất cả' });
+  const allCountSpan = createEl('span', { className: 'mall-cat-count', text: '' });
   categoryCountSpans.set('all', allCountSpan);
   const allByproductCard = createEl('button', {
     type: 'button',
@@ -333,7 +340,7 @@ export function createMapView({
     attrs: { 'data-category-id': 'all' },
     onClick: () => selectByproductFilter('all')
   },
-    createEl('span', { className: 'byproduct-3d-icon', text: '🌾' }),
+    createEl('span', { className: 'byproduct-3d-icon is-all', attrs: { 'aria-hidden': 'true' } }),
     createEl('span', { className: 'byproduct-3d-name', text: 'Tất cả' }),
     allCountSpan
   );
@@ -342,13 +349,15 @@ export function createMapView({
   for (const cat of BYPRODUCT_CATEGORIES) {
     const countSpan = createEl('span', { className: 'mall-cat-count', text: '0' });
     categoryCountSpans.set(cat.id, countSpan);
+    const dot = createEl('span', { className: 'byproduct-3d-icon', attrs: { 'aria-hidden': 'true' } });
+    dot.style.backgroundColor = cat.color;
     const card = createEl('button', {
       type: 'button',
       className: 'byproduct-3d-card',
       attrs: { 'data-category-id': cat.id },
       onClick: () => selectByproductFilter(cat.id)
     },
-      createEl('span', { className: 'byproduct-3d-icon', text: cat.icon }),
+      dot,
       createEl('span', { className: 'byproduct-3d-name', text: cat.name }),
       countSpan
     );
@@ -374,21 +383,21 @@ export function createMapView({
   const btnBothMode = createEl('button', {
     type: 'button',
     className: 'seg-btn is-active',
-    text: 'Danh sách & Bản đồ',
+    text: 'Cả hai',
     attrs: { 'aria-pressed': 'true' },
     onClick: () => setViewMode('both')
   });
   const btnListMode = createEl('button', {
     type: 'button',
     className: 'seg-btn',
-    text: 'Chỉ Danh sách',
+    text: 'Danh sách',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => setViewMode('list')
   });
   const btnMapMode = createEl('button', {
     type: 'button',
     className: 'seg-btn',
-    text: 'Chỉ Bản đồ',
+    text: 'Bản đồ',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => setViewMode('map')
   });
@@ -399,10 +408,10 @@ export function createMapView({
     className: 'select-input',
     attrs: { 'aria-label': 'Lọc theo loại phụ phẩm' }
   });
-  categorySelect.appendChild(createEl('option', { text: 'Tất cả nhóm phụ phẩm', attrs: { value: 'all' } }));
+  categorySelect.appendChild(createEl('option', { text: 'Tất cả các loại', attrs: { value: 'all' } }));
   for (const cat of BYPRODUCT_CATEGORIES) {
     categorySelect.appendChild(createEl('option', {
-      text: `${cat.icon} ${cat.name}`,
+      text: cat.name,
       attrs: { value: cat.id }
     }));
   }
@@ -413,9 +422,9 @@ export function createMapView({
     attrs: { 'aria-label': 'Lọc theo hình thức cho hoặc bán' }
   });
   offerSelect.append(
-    createEl('option', { text: 'Tất cả (Cho & Bán)', attrs: { value: 'all' } }),
-    createEl('option', { text: 'Cho miễn phí', attrs: { value: 'free' } }),
-    createEl('option', { text: 'Bán giá rẻ', attrs: { value: 'sell' } })
+    createEl('option', { text: 'Cho không lẫn bán rẻ', attrs: { value: 'all' } }),
+    createEl('option', { text: 'Chỉ tin cho không', attrs: { value: 'free' } }),
+    createEl('option', { text: 'Chỉ tin bán rẻ', attrs: { value: 'sell' } })
   );
 
   const radiusSelect = createEl('select', {
@@ -424,7 +433,7 @@ export function createMapView({
     attrs: { 'aria-label': 'Lọc theo bán kính' }
   });
   for (const opt of [
-    ['all', 'Bán kính: Tất cả'],
+    ['all', 'Không giới hạn'],
     ['3', 'Trong 3 km'],
     ['5', 'Trong 5 km'],
     ['10', 'Trong 10 km'],
@@ -468,17 +477,17 @@ export function createMapView({
   const gpsStatusEl = createEl('p', { className: 'field-hint', attrs: { hidden: true } });
   const tileNoticeEl = createEl('div', {
     className: 'notice-box notice-amber',
-    text: 'Nền bản đồ ngoại tuyến chưa tải được ảnh đường, các ghim phụ phẩm và kệ hàng toàn bộ tin bên dưới vẫn hiển thị đầy đủ.',
+    text: 'Mạng yếu nên chưa tải được nền bản đồ. Ghim và danh sách tin vẫn xem được bình thường.',
     attrs: { hidden: true }
   });
 
   const filterDetails = createEl('details', { id: 'map-filter-details', className: 'inline-details' },
-    createEl('summary', { id: 'map-filter-summary', text: '⚙️ Lọc thêm theo loại, bán kính & ấp tham chiếu' }),
+    createEl('summary', { id: 'map-filter-summary', text: 'Lọc kỹ hơn: hình thức, bán kính, ấp' }),
     filtersContainer,
     createEl('div', { className: 'field-group' },
       createEl('label', {
         className: 'field-label',
-        text: 'Chọn khu vực / ấp tham chiếu (khi tắt GPS)',
+        text: 'Tính khoảng cách từ ấp nào? (khi không bật GPS)',
         attrs: { for: 'map-commune-select' }
       }),
       communeSelect
@@ -488,7 +497,7 @@ export function createMapView({
   const quickFreeBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: 'Miễn phí 0đ',
+    text: 'Cho không',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.offerType = filters.offerType === 'free' ? 'all' : 'free';
@@ -501,7 +510,7 @@ export function createMapView({
   const quickSellBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: 'Bán giá rẻ',
+    text: 'Bán rẻ',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.offerType = filters.offerType === 'sell' ? 'all' : 'sell';
@@ -514,7 +523,7 @@ export function createMapView({
   const quickDryBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: '☀️ Khô ráo',
+    text: 'Khô ráo',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.quickDry = !filters.quickDry;
@@ -526,7 +535,7 @@ export function createMapView({
   const quickTruckBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip',
-    text: '🚛 Xe tải vào được',
+    text: 'Xe tải vào được',
     attrs: { 'aria-pressed': 'false' },
     onClick: () => {
       filters.quickTruck = !filters.quickTruck;
@@ -538,7 +547,7 @@ export function createMapView({
   const quickResetBtn = createEl('button', {
     type: 'button',
     className: 'quick-filter-chip quick-filter-reset',
-    text: '↺ Xóa lọc & Xem tất cả',
+    text: 'Bỏ lọc',
     attrs: { hidden: true },
     onClick: () => resetAllFilters()
   });
@@ -595,8 +604,8 @@ export function createMapView({
     className: 'text-input mall-catalog-search-input',
     type: 'search',
     attrs: {
-      placeholder: '🔍 Lọc nhanh trong danh sách: gõ tên xã, ấp, rơm, bắp, bưởi, tên chủ ruộng...',
-      'aria-label': 'Tìm kiếm nhanh trong toàn bộ tin trên sàn'
+      placeholder: 'Gõ tên ấp, loại phụ phẩm hoặc tên chủ ruộng…',
+      'aria-label': 'Tìm trong các tin đang mở'
     }
   });
   localSearchInput.addEventListener('input', () => {
@@ -610,14 +619,14 @@ export function createMapView({
 
   const sortButtons = new Map();
   const sortBarRow = createEl('div', { className: 'mall-sort-bar' },
-    createEl('span', { className: 'mall-sort-label', text: 'Sắp xếp theo:' })
+    createEl('span', { className: 'mall-sort-label', text: 'Xếp theo' })
   );
   for (const [sId, sLabel] of [
-    ['distance', '📍 Gần nhất'],
-    ['newest', '🕒 Mới nhất'],
-    ['urgent', '⏳ Cần dọn gấp'],
-    ['qty_desc', '⚖️ Nhiều kg nhất'],
-    ['free_first', 'Ưu tiên 0đ']
+    ['distance', 'Gần nhất'],
+    ['newest', 'Mới đăng'],
+    ['urgent', 'Sắp hết hạn'],
+    ['qty_desc', 'Nhiều nhất'],
+    ['free_first', 'Cho không trước']
   ]) {
     const sBtn = createEl('button', {
       type: 'button',
@@ -636,14 +645,15 @@ export function createMapView({
   }
 
   const toolbarBlock = createEl('div', { className: 'surface-block toolbar-3d-block' },
-    createEl('div', { className: 'mall-toolbar-top' },
-      modeToggleRow,
-      createEl('div', { className: 'map-toolbar' }, btnLocateMe, btnLayerToggle)
-    ),
     localSearchInput,
+    categoryDirectoryBlock,
     quickFilterRow,
     sortBarRow,
     filterDetails,
+    createEl('div', { className: 'mall-toolbar-top' },
+      modeToggleRow,
+      createEl('div', { className: 'map-toolbar' }, btnLocateMe)
+    ),
     gpsStatusEl
   );
 
@@ -652,23 +662,24 @@ export function createMapView({
   const mapStage = createEl('div', { className: 'surface-block mall-map-stage' });
   const mapStageHeader = createEl('div', { className: 'mall-section-header' },
     createEl('div', {},
-      createEl('h2', { className: 'mall-section-title', text: '🗺️ BẢN ĐỒ ĐỊNH VỊ NGUỒN PHỤ PHẨM TẬN RUỘNG' }),
-      createEl('p', { className: 'mall-section-sub', text: 'Bấm vào từng ghim màu trên bản đồ hoặc chọn trực tiếp ở kệ hàng bên dưới để liên hệ chủ ruộng' })
-    )
+      createEl('h2', { className: 'mall-section-title', text: 'Trên bản đồ' }),
+      createEl('p', { className: 'mall-section-sub', text: 'Bấm vào ghim để xem ai đang có gì.' })
+    ),
+    createEl('div', { className: 'map-toolbar' }, btnLayerToggle)
   );
   const mapCanvas = createEl('div', { id: 'map-canvas', className: 'map-canvas', attrs: { 'aria-label': 'Bản đồ vị trí phụ phẩm' } });
   const mapLegend = createEl('div', { className: 'map-legend' },
     createEl('span', { className: 'legend-item' },
       createEl('span', { className: 'legend-dot legend-dot-free' }),
-      createEl('span', { text: 'Cho miễn phí 0đ' })
+      createEl('span', { text: 'Cho không' })
     ),
     createEl('span', { className: 'legend-item' },
       createEl('span', { className: 'legend-dot legend-dot-sell' }),
-      createEl('span', { text: 'Bán giá rẻ' })
+      createEl('span', { text: 'Bán rẻ' })
     ),
     createEl('span', { className: 'legend-item' },
       createEl('span', { className: 'legend-dot legend-dot-origin' }),
-      createEl('span', { text: 'Vị trí tham chiếu' })
+      createEl('span', { text: 'Chỗ bạn đang đứng' })
     )
   );
   const mapCountEl = createEl('p', { className: 'field-hint' });
@@ -679,8 +690,8 @@ export function createMapView({
   const listStage = createEl('div', { id: 'mall-all-listings-section', className: 'surface-block mall-catalog-stage' },
     createEl('div', { className: 'mall-catalog-header' },
       createEl('div', {},
-        createEl('h2', { className: 'mall-section-title', text: 'Tin phụ phẩm đang mở quanh Xuân Đường' }),
-        createEl('p', { className: 'mall-section-sub', text: 'Xem rõ khối lượng, đường xe vào, độ ẩm và gọi điện lấy trực tiếp.' })
+        createEl('h2', { className: 'mall-section-title', text: 'Tin mới quanh đây' }),
+        createEl('p', { className: 'mall-section-sub', text: 'Ưng tin nào thì gọi chủ ruộng, hỏi đường xe vào rồi hẹn giờ lấy.' })
       ),
       catalogCountBadge
     ),
@@ -707,14 +718,14 @@ export function createMapView({
     }
   });
 
+  const resultsLayout = createEl('div', { className: 'results-layout' }, listStage, mapStage);
+
   container.append(
     headerBlock,
     feedbackBox,
-    categoryDirectoryBlock,
-    stateBox,
-    listStage,
     toolbarBlock,
-    mapStage,
+    stateBox,
+    resultsLayout,
     sheetBackdrop
   );
 
@@ -752,6 +763,7 @@ export function createMapView({
 
     mapStage.hidden = viewMode === 'list';
     listStage.hidden = viewMode === 'map';
+    resultsLayout.classList.toggle('is-single', viewMode !== 'both');
 
     if (viewMode !== 'list') {
       ensureMapInitialized();
@@ -819,7 +831,7 @@ export function createMapView({
 
   function renderMapMarkers() {
     if (!globalThis.L) {
-      mapCountEl.textContent = `Có ${listings.length} tin đang mở trên sàn.`;
+      mapCountEl.textContent = `Có ${listings.length} tin đang mở.`;
       return;
     }
     ensureMapInitialized();
@@ -853,15 +865,15 @@ export function createMapView({
       });
 
       const popupEl = createEl('div', { className: 'popup-card' },
-        createEl('p', { className: 'popup-title', text: `${cat.icon} ${cat.name} (#${item.id})` }),
+        createEl('p', { className: 'popup-title', text: `${cat.name} · ${formatShortQuantity(item)}` }),
         createEl('p', { className: 'popup-meta', text: formatQuantityHeadline(item) }),
         createEl('p', {
           className: 'popup-meta',
-          text: `${item.offerType === 'sell' ? (item.priceNote || 'Bán giá rẻ') : 'Cho miễn phí 0đ'} - ${formatDistanceLabel(item.distanceKm)}`
+          text: `${item.offerType === 'sell' ? (item.priceNote || 'Bán rẻ') : 'Cho không'} · ${formatDistanceLabel(item.distanceKm)}`
         }),
         createEl('p', {
           className: 'popup-meta',
-          text: `${getAccessRoadLabel(item.accessRoad)} | ${getMoistureLabel(item.moistureState)}`
+          text: `${getAccessRoadShortLabel(item.accessRoad)} · ${getMoistureShortLabel(item.moistureState)}`
         })
       );
       if (item.locationNote) {
@@ -870,7 +882,7 @@ export function createMapView({
       popupEl.appendChild(createEl('button', {
         type: 'button',
         className: 'btn btn-secondary',
-        text: 'Xem chi tiết & Chốt thu gom',
+        text: 'Xem chi tiết',
         onClick: (ev) => openDetailSheet(item, ev.currentTarget)
       }));
 
@@ -878,7 +890,7 @@ export function createMapView({
       marker.addTo(markerLayer);
     }
 
-    mapCountEl.textContent = `Đang hiển thị ${listings.length} điểm phụ phẩm trên bản đồ và trên kệ hàng.`;
+    mapCountEl.textContent = `${listings.length} điểm đang hiện trên bản đồ.`;
   }
 
   function renderFlashSaleItems() {
@@ -888,32 +900,35 @@ export function createMapView({
 
   function createMarketplaceProductCard(item) {
     const cat = getByproductCategoryById(item.category) || getByproductCategoryById('phu-pham-khac');
-    const theme = getCategoryVisualTheme(cat.id);
     const isFree = item.offerType === 'free';
     const remainingMs = (item.expiresAt || 0) - Date.now();
-    const isUrgent = isFree && remainingMs > 0 && remainingMs <= 2 * 86_400_000;
-    const priceHeadline = isFree
-      ? 'Cho 0đ'
-      : (item.priceNote ? item.priceNote : 'Bán giá rẻ');
+    const isUrgent = remainingMs > 0 && remainingMs <= 2 * 86_400_000;
 
-    const visualHeader = createEl('div', { className: 'mall-card-visual' },
-      createEl('div', { className: 'mall-card-use-strip', text: `${cat.icon} ${cat.name}` }),
-      createEl('span', { className: 'mall-card-distance-pill', text: `📍 ${formatDistanceLabel(item.distanceKm)}` })
+    const catDot = createEl('span', { className: 'cat-dot', attrs: { 'aria-hidden': 'true' } });
+    catDot.style.backgroundColor = cat.color;
+    const head = createEl('div', { className: 'card-head' },
+      createEl('span', { className: 'cat-tag' }, catDot, cat.name),
+      createEl('span', { className: 'card-distance', text: formatDistanceLabel(item.distanceKm) })
     );
-    visualHeader.style.background = theme.bg;
 
-    const unitText = formatShortQuantity(item);
-    const kgText = `${formatViNumber(item.estimatedKg, 0)} kg`;
+    const kgText = `≈ ${formatViNumber(item.estimatedKg, 0)} kg`;
     const titleText = item.rawUnit === 'kg'
-      ? `${kgText} ${cat.name}`
-      : `${unitText} ${cat.name} • ${kgText}`;
+      ? `${formatViNumber(item.estimatedKg, 0)} kg ${cat.name.toLowerCase()}`
+      : `${formatShortQuantity(item)} ${cat.name.toLowerCase()}`;
 
-    const badgesRow = createEl('div', { className: 'listing-badges-row mall-card-specs' },
-      createEl('span', { className: getAccessRoadPillClass(item.accessRoad), text: getAccessRoadShortLabel(item.accessRoad) }),
-      createEl('span', { className: getMoisturePillClass(item.moistureState), text: getMoistureShortLabel(item.moistureState) })
+    const priceEl = isFree
+      ? createEl('p', { className: 'mall-price-main is-free' },
+        'Cho không',
+        createEl('span', { className: 'mall-price-sub', text: ' · tự đến dọn' })
+      )
+      : createEl('p', { className: 'mall-price-main is-sell', text: item.priceNote ? item.priceNote : 'Bán rẻ, gọi hỏi giá' });
+
+    const facts = createEl('ul', { className: 'card-facts listing-badges-row', attrs: { 'aria-label': 'Điều kiện lấy hàng' } },
+      createEl('li', { text: getAccessRoadShortLabel(item.accessRoad) }),
+      createEl('li', { text: getMoistureShortLabel(item.moistureState) })
     );
     if (isUrgent) {
-      badgesRow.appendChild(createEl('span', { className: 'pill pill-amber', text: '0đ / Dọn gấp' }));
+      facts.appendChild(createEl('li', { className: 'is-warn', text: 'Cần dọn gấp' }));
     }
 
     const cleanedLoc = cleanLocationNote(item.locationNote) || 'Xã Xuân Đường';
@@ -923,7 +938,7 @@ export function createMapView({
     if (telHref) {
       actions.appendChild(createEl('a', {
         className: 'btn btn-primary mall-btn-call',
-        text: '📞 Gọi chủ ruộng',
+        text: 'Gọi chủ ruộng',
         attrs: { href: telHref }
       }));
     }
@@ -936,40 +951,45 @@ export function createMapView({
     actions.appendChild(createEl('button', {
       type: 'button',
       className: 'btn btn-secondary mall-btn-pin',
-      text: '🗺️ Bản đồ',
+      text: 'Xem chỗ',
       attrs: { 'aria-label': 'Xem vị trí tin này trên bản đồ', title: 'Xem vị trí trên bản đồ' },
       onClick: () => focusListingOnMap(item)
     }));
 
-    const card = createEl('article', { className: 'divider-row listing-card-3tier mall-product-card' },
-      visualHeader,
-      createEl('div', { className: 'mall-card-body' },
-        badgesRow,
-        createEl('div', { className: 'listing-top' },
-          createEl('span', { className: 'listing-category', text: titleText })
-        ),
-        createEl('p', { className: `mall-price-main ${isFree ? 'is-free' : 'is-sell'}`, text: priceHeadline }),
-        createEl('p', {
-          className: 'listing-Hero-qty sr-only',
-          text: formatQuantityHeadline(item)
-        }),
-        createEl('p', {
-          className: 'listing-meta-line mall-card-location',
-          text: `📍 ${cleanedLoc} • ${formatRemainingTime(item.expiresAt)}`
-        }),
-        createEl('div', { className: 'mall-seller-row' },
-          createEl('span', { className: 'mall-seller-avatar', text: '👩‍🌾' }),
-          createEl('span', { className: 'mall-seller-name', text: `${item.contactName}${item.isProxyPost ? ' (Đăng giúp)' : ''}` })
-        ),
-        actions
-      )
+    const avatar = createEl('span', {
+      className: 'mall-seller-avatar',
+      text: getNameInitial(item.contactName),
+      attrs: { 'aria-hidden': 'true' }
+    });
+    avatar.style.backgroundColor = getAvatarTone(item.contactName);
+
+    const sellerName = createEl('span', { className: 'mall-seller-name', text: item.contactName || 'Chủ ruộng' });
+    if (item.isProxyPost) {
+      sellerName.appendChild(createEl('span', { className: 'mall-seller-proxy', text: 'được người quen đăng giúp' }));
+    }
+
+    const card = createEl('article', { className: `divider-row listing-card-3tier mall-product-card${isUrgent ? ' is-urgent' : ''}` },
+      head,
+      createEl('div', { className: 'listing-top' },
+        createEl('h3', { className: 'card-title listing-category', text: titleText }),
+        item.rawUnit === 'kg' ? null : createEl('span', { className: 'card-kg', text: kgText })
+      ),
+      priceEl,
+      createEl('p', { className: 'listing-Hero-qty sr-only', text: formatQuantityHeadline(item) }),
+      facts,
+      createEl('p', {
+        className: 'listing-meta-line mall-card-location',
+        text: `${cleanedLoc} · ${formatRemainingTime(item.expiresAt)}`
+      }),
+      createEl('div', { className: 'mall-seller-row' }, avatar, sellerName),
+      actions
     );
     return card;
   }
 
   function renderListItems() {
     catalogGridHost.replaceChildren();
-    catalogCountBadge.textContent = `${listings.length} tin đang mở`;
+    catalogCountBadge.textContent = `${listings.length} tin`;
 
     if (loading || errorMessage || listings.length === 0) {
       return;
@@ -986,7 +1006,7 @@ export function createMapView({
         createEl('button', {
           type: 'button',
           className: 'btn btn-primary mall-load-more-btn',
-          text: `👇 Xem thêm ${listings.length - visibleCount} tin phụ phẩm còn lại trên sàn (Tổng ${listings.length} tin)`,
+          text: `Xem thêm ${Math.min(PAGE_SIZE, listings.length - visibleCount)} tin nữa (còn ${listings.length - visibleCount})`,
           onClick: () => {
             visibleCount += PAGE_SIZE;
             renderListItems();
@@ -1002,7 +1022,7 @@ export function createMapView({
       stateBox.hidden = false;
       stateBox.appendChild(createEl('p', {
         className: 'field-hint',
-        text: 'Đang tải danh sách phụ phẩm trên toàn sàn...'
+        text: 'Đang tải tin, bà con chờ chút…'
       }));
       return;
     }
@@ -1039,22 +1059,22 @@ export function createMapView({
         searchQuery.trim() !== '';
       stateBox.appendChild(createEl('p', {
         text: hasFilter
-          ? 'Không có tin phụ phẩm nào khớp với từ khóa hoặc bộ lọc hiện tại.'
-          : 'Chưa có tin phụ phẩm nào đang mở trong khu vực này.'
+          ? 'Chưa thấy tin nào khớp. Thử bỏ bớt bộ lọc hoặc gõ từ khác xem.'
+          : 'Quanh đây chưa có ai đăng tin. Nhà mình có phụ phẩm thì đăng tin đầu tiên nhé.'
       }));
       const actions = createEl('div', { className: 'row-inline' });
       if (hasFilter) {
         actions.appendChild(createEl('button', {
           type: 'button',
           className: 'btn btn-secondary',
-          text: 'Xóa bộ lọc & Xem tất cả tin',
+          text: 'Bỏ lọc, xem tất cả',
           onClick: () => resetAllFilters()
         }));
       }
       actions.appendChild(createEl('button', {
         type: 'button',
         className: 'btn btn-inline-primary',
-        text: 'Đăng tin phụ phẩm mới',
+        text: 'Đăng tin',
         onClick: () => onNavigatePost()
       }));
       stateBox.appendChild(actions);
@@ -1088,18 +1108,19 @@ export function createMapView({
     const closeBtn = createEl('button', {
       type: 'button',
       className: 'btn btn-secondary sheet-close-btn',
-      text: '✕ Đóng',
+      text: 'Đóng',
       attrs: { 'aria-label': 'Đóng chi tiết tin đăng' },
       onClick: () => closeDetailSheet()
     });
 
     const header = createEl('div', { className: 'sheet-header' },
       createEl('div', {},
-        createEl('h2', { id: 'sheet-listing-title', className: 'section-heading', text: `${cat.icon} ${cat.name} (Mã tin #${listing.id})` }),
+        createEl('h2', { id: 'sheet-listing-title', className: 'section-heading', text: cat.name }),
         createEl('span', {
           className: `pill ${listing.offerType === 'sell' ? 'pill-sell' : 'pill-green'}`,
-          text: listing.offerType === 'sell' ? 'Bán giá rẻ tại ruộng' : 'Cho miễn phí 0đ'
-        })
+          text: listing.offerType === 'sell' ? 'Bán rẻ tại ruộng' : 'Cho không, tự đến dọn'
+        }),
+        createEl('span', { className: 'field-hint', text: ` Mã tin #${listing.id}` })
       ),
       closeBtn
     );
@@ -1108,7 +1129,7 @@ export function createMapView({
       createEl('p', { className: 'listing-hero-qty', text: formatQuantityHeadline(listing) }),
       createEl('p', {
         className: 'listing-meta-line',
-        text: `${formatDistanceLabel(listing.distanceKm)} - ${formatRemainingTime(listing.expiresAt)}`
+        text: `${formatDistanceLabel(listing.distanceKm)} · ${formatRemainingTime(listing.expiresAt)}`
       }),
       createEl('div', { className: 'row-inline' },
         createEl('span', { className: getAccessRoadPillClass(listing.accessRoad), text: getAccessRoadLabel(listing.accessRoad) }),
@@ -1116,17 +1137,17 @@ export function createMapView({
       ),
       createEl('p', {
         className: 'listing-note',
-        text: `👩‍🌾 Chủ tin liên hệ: ${listing.contactName}${listing.isProxyPost ? ' (đăng giúp hộ)' : ''}`
+        text: `Người đăng: ${listing.contactName}${listing.isProxyPost ? ' (được đăng giúp)' : ''}`
       })
     );
     if (listing.priceNote) {
-      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `💰 Ghi chú giá: ${listing.priceNote}` }));
+      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `Giá: ${listing.priceNote}` }));
     }
     if (listing.locationNote) {
-      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `📍 Mốc địa điểm: ${listing.locationNote}` }));
+      detailsBlock.appendChild(createEl('p', { className: 'listing-note', text: `Chỗ lấy: ${cleanLocationNote(listing.locationNote)}` }));
     }
     if (listing.rawVoiceText) {
-      detailsBlock.appendChild(createEl('p', { className: 'field-hint', text: `🎙️ Câu nói gốc: "${listing.rawVoiceText}"` }));
+      detailsBlock.appendChild(createEl('p', { className: 'field-hint', text: `Lời người đăng: “${listing.rawVoiceText}”` }));
     }
 
     const connectActions = createEl('div', { className: 'action-stack' });
@@ -1138,14 +1159,14 @@ export function createMapView({
         : 'gần đây';
       connectActions.appendChild(createEl('div', {
         className: 'notice-box notice-green',
-        text: `✅ Đã thu gom xong vào lúc ${collectedTimeStr}. Nông dân đã hoàn tất dọn ruộng.`
+        text: `Đã có người đến lấy xong lúc ${collectedTimeStr}. Cảm ơn bà con!`
       }));
     } else {
       const telHref = buildTelHref(listing.contactPhone);
       if (telHref) {
         connectActions.appendChild(createEl('a', {
           className: 'btn btn-primary',
-          text: `📞 Gọi điện ngay (${listing.contactPhone})`,
+          text: `Gọi ${listing.contactPhone}`,
           attrs: { href: telHref }
         }));
       }
@@ -1154,7 +1175,7 @@ export function createMapView({
       if (zaloHref) {
         zaloAndDirRow.appendChild(createEl('a', {
           className: 'btn btn-secondary',
-          text: '💬 Mở Zalo',
+          text: 'Nhắn Zalo',
           attrs: { href: zaloHref, target: '_blank', rel: 'noopener noreferrer' }
         }));
       }
@@ -1162,7 +1183,7 @@ export function createMapView({
       if (dirHref) {
         zaloAndDirRow.appendChild(createEl('a', {
           className: 'btn btn-secondary',
-          text: '🧭 Chỉ đường Google Maps',
+          text: 'Chỉ đường',
           attrs: { href: dirHref, target: '_blank', rel: 'noopener noreferrer' }
         }));
       }
@@ -1195,16 +1216,16 @@ export function createMapView({
     const collectSubmitBtn = createEl('button', {
       type: 'submit',
       className: 'btn btn-primary',
-      text: matchedReceipt ? '✅ Tôi đã dọn xong ruộng này (1 chạm)' : 'Xác nhận đã thu gom xong'
+      text: matchedReceipt ? 'Ruộng tôi đã dọn xong' : 'Xác nhận đã lấy xong'
     });
 
     const collectForm = createEl('form', { className: 'sheet-section' },
-      createEl('h3', { className: 'section-heading', text: 'Đã thu gom xong' }),
+      createEl('h3', { className: 'section-heading', text: 'Đã lấy hàng xong?' }),
       createEl('p', {
         className: 'field-hint',
         text: matchedReceipt
-          ? 'Thiết bị này là chủ tin đăng — mã xác nhận 4 ký tự đã được điền sẵn để bác khóa tin 1 chạm.'
-          : 'Nhập mã xác nhận 4 ký tự của chủ tin và khối lượng thực tế (kg).'
+          ? 'Máy này là máy đã đăng tin, mã 4 ký tự đã điền sẵn. Bấm một lần là tin được đóng lại.'
+          : 'Hỏi chủ ruộng mã 4 ký tự, rồi ghi số ký thực tế đã chở đi.'
       }),
       createEl('div', { className: 'field-group' },
         createEl('label', { className: 'field-label', text: 'Mã xác nhận 4 ký tự', attrs: { for: 'collect-short-code' } }),
@@ -1246,7 +1267,7 @@ export function createMapView({
           actualKgCollected: parsedKg
         });
         closeDetailSheet();
-        showActionFeedback(`Đã xác nhận thu gom xong ${formatViNumber(parsedKg, 1)} kg phụ phẩm!`, 'green');
+        showActionFeedback(`Xong! Đã ghi nhận ${formatViNumber(parsedKg, 1)} kg được lấy đi thay vì đem đốt.`, 'green');
         onImpactChanged();
         await loadListings();
       } catch (err) {
@@ -1261,7 +1282,7 @@ export function createMapView({
     const reportBtn = createEl('button', {
       type: 'button',
       className: 'btn btn-subtle',
-      text: '🚩 Báo tin sai / đã dọn',
+      text: 'Tin này sai hoặc đã hết hàng?',
       onClick: async () => {
         if (reportBtn.disabled) {
           return;
@@ -1272,7 +1293,7 @@ export function createMapView({
           const updated = await reportListing(listing.id);
           if (updated && updated.status === 'reported') {
             closeDetailSheet();
-            showActionFeedback('Đã ghi nhận báo cáo và tạm ẩn tin chờ quản trị viên kiểm tra.', 'green');
+            showActionFeedback('Cảm ơn bà con. Tin này tạm ẩn để người quản lý xem lại.', 'green');
             await loadListings();
           } else {
             sheetNotice.className = 'notice-box notice-green';
@@ -1300,12 +1321,12 @@ export function createMapView({
 
   function requestGpsLocation() {
     if (!globalThis.navigator?.geolocation) {
-      gpsStatusEl.textContent = 'Thiết bị không hỗ trợ GPS. Hãy chọn xã/phường ở ô bên dưới.';
+      gpsStatusEl.textContent = 'Máy này không dò được vị trí. Bà con chọn ấp trong mục “Lọc kỹ hơn” nhé.';
       gpsStatusEl.hidden = false;
       return;
     }
     const currentSeq = ++gpsSeq;
-    gpsStatusEl.textContent = 'Đang lấy vị trí GPS hiện tại...';
+    gpsStatusEl.textContent = 'Đang dò vị trí của bạn…';
     gpsStatusEl.hidden = false;
     globalThis.navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -1331,7 +1352,7 @@ export function createMapView({
         if (currentSeq !== gpsSeq) {
           return;
         }
-        gpsStatusEl.textContent = 'Không lấy được GPS. Bà con hãy chọn xã/phường tham chiếu bên trên.';
+        gpsStatusEl.textContent = 'Chưa dò được vị trí. Bà con chọn ấp trong mục “Lọc kỹ hơn” nhé.';
         gpsStatusEl.hidden = false;
       },
       { timeout: 8000, enableHighAccuracy: false, maximumAge: 60000 }
@@ -1348,12 +1369,12 @@ export function createMapView({
     }
     const allSpan = categoryCountSpans.get('all');
     if (allSpan) {
-      allSpan.textContent = `${sourceItems.length} tin`;
+      allSpan.textContent = String(sourceItems.length);
     }
     for (const cat of BYPRODUCT_CATEGORIES) {
       const sp = categoryCountSpans.get(cat.id);
       if (sp) {
-        sp.textContent = `${counts.get(cat.id) || 0} tin`;
+        sp.textContent = String(counts.get(cat.id) || 0);
       }
     }
   }
@@ -1406,14 +1427,14 @@ export function createMapView({
     const co2Tons = (totalKg * 1.46) / 1000;
     const regionName = getRegion().shortName;
 
-    kpiTotalCount.textContent = `${listings.length} tin`;
+    kpiTotalCount.textContent = formatViNumber(listings.length, 0);
     kpiTotalTons.textContent = `~${formatViNumber(totalKg / 1000, 1)} tấn`;
     kpiFreeCount.textContent = `${freeCount} tin 0đ`;
     kpiCo2Saved.textContent = `~${formatViNumber(co2Tons, 1)} tấn`;
 
     liveSummaryBar.textContent = listings.length > 0
-      ? `Sàn đang mở ${listings.length} tin quanh ${regionName} (~${formatViNumber(totalKg / 1000, 1)} tấn • ${freeCount} tin cho 0đ)`
-      : `Chưa có nguồn phụ phẩm khớp bộ lọc quanh ${regionName}.`;
+      ? `Trong ${listings.length} tin quanh ${regionName} có ${freeCount} tin cho không.`
+      : `Chưa có tin nào khớp bộ lọc quanh ${regionName}.`;
 
     renderFlashSaleItems();
     renderStateBox();
@@ -1467,7 +1488,7 @@ export function createMapView({
       loading = false;
       rawFetchedListings = [];
       listings = [];
-      liveSummaryBar.textContent = 'Không thể tải dữ liệu trực tuyến — Công cụ Tính giá vẫn sẵn sàng không cần mạng.';
+      liveSummaryBar.textContent = 'Chưa tải được tin mới. Phần Tính giá vẫn dùng được khi không có mạng.';
       isOfflineError = Boolean(err?.isOffline || err?.isNetworkError || !globalThis.navigator?.onLine);
       errorMessage = err?.message || 'Không thể tải danh sách phụ phẩm.';
       renderStateBox();
@@ -1509,7 +1530,7 @@ export function createMapView({
       if (commune) {
         originCoords = { lat: commune.lat, lng: commune.lng };
         originSource = 'commune';
-        gpsStatusEl.textContent = `Đang xem quanh ${commune.name}.`;
+        gpsStatusEl.textContent = `Đang tính khoảng cách từ ${commune.name}.`;
         gpsStatusEl.hidden = false;
       }
     }

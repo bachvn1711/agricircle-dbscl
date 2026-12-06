@@ -71,10 +71,10 @@ export function createPostFormView({
   let miniLayerMode = 'street';
 
   const headerBlock = createEl('div', { className: 'screen-header' },
-    createEl('h1', { id: 'heading-post', className: 'screen-title', text: 'Đăng tin phụ phẩm nhanh' }),
+    createEl('h1', { id: 'heading-post', className: 'screen-title', text: 'Đăng tin phụ phẩm' }),
     createEl('p', {
       className: 'screen-lead',
-      text: 'Làm sao đăng nhanh phụ phẩm lên bản đồ dưới 45 giây?'
+      text: 'Bấm nút micro rồi nói như nói chuyện bình thường, ví dụ “nhà tôi có 2 sào rơm khô ở Ấp 1, cho không”. Máy sẽ tự điền giúp, bà con chỉ cần xem lại rồi bấm đăng.'
     })
   );
 
@@ -83,7 +83,7 @@ export function createPostFormView({
   const btnVoice = createEl('button', {
     type: 'button',
     className: 'btn btn-voice',
-    text: '🎙️ Bấm để nói tiếng Việt'
+    text: 'Bấm vào đây rồi nói'
   });
   const voiceWaveBox = createEl('div', {
     id: 'post-voice-wave',
@@ -97,7 +97,7 @@ export function createPostFormView({
       createEl('span', { className: 'voice-wave-bar' }),
       createEl('span', { className: 'voice-wave-bar' })
     ),
-    createEl('span', { text: 'Máy đang nghe bác nói tiếng Việt...' })
+    createEl('span', { text: 'Đang nghe… nói xong thì bấm lại nút để dừng' })
   );
   const micNotice = createEl('div', { id: 'post-mic-notice', className: 'notice-box notice-amber', attrs: { hidden: true } });
   const voiceTextarea = createEl('textarea', {
@@ -112,14 +112,14 @@ export function createPostFormView({
   const btnParseVoice = createEl('button', {
     type: 'button',
     className: 'btn btn-secondary',
-    text: 'Phân tích câu nói'
+    text: 'Điền giúp từ câu này'
   });
   const SAMPLE_VOICE_PHRASES = [
-    { label: '💬 Mẫu 1: 2 sào rơm khô cho không', text: 'Tôi có 2 sào rơm khô ở Ấp 1 gần chợ Xuân Đường, cho miễn phí, cần dọn trong 2 ngày' },
-    { label: '💬 Mẫu 2: 1 tấn thân bắp nuôi bò', text: 'Tôi có 1 tấn thân bắp ở Ấp Suối Sóc cho không cần dọn trong 3 ngày' },
-    { label: '💬 Mẫu 3: 15 bao vỏ bưởi ủ phân', text: 'Tôi có 15 bao tải vỏ bưởi ở Ấp Cẩm Đường cho miễn phí' }
+    { label: '“2 sào rơm khô, cho không”', text: 'Tôi có 2 sào rơm khô ở Ấp 1 gần chợ Xuân Đường, cho miễn phí, cần dọn trong 2 ngày' },
+    { label: '“1 tấn thân bắp nuôi bò”', text: 'Tôi có 1 tấn thân bắp ở Ấp Suối Sóc cho không cần dọn trong 3 ngày' },
+    { label: '“15 bao vỏ bưởi ủ phân”', text: 'Tôi có 15 bao tải vỏ bưởi ở Ấp Cẩm Đường cho miễn phí' }
   ];
-  const sampleChipsRow = createEl('div', { className: 'quick-filter-row' });
+  const sampleChipsRow = createEl('div', { className: 'chip-row' });
   for (const sample of SAMPLE_VOICE_PHRASES) {
     sampleChipsRow.appendChild(createEl('button', {
       type: 'button',
@@ -135,13 +135,13 @@ export function createPostFormView({
   const parseNotice = createEl('div', { id: 'post-parse-notice', className: 'notice-box notice-green', attrs: { hidden: true } });
 
   const voiceSection = createEl('div', { className: 'surface-block' },
-    createEl('h2', { className: 'section-heading', text: '1. Nói hoặc gõ mô tả phụ phẩm' }),
+    createEl('h2', { className: 'section-heading', text: '1. Nhà mình có gì?' }),
     btnVoice,
     voiceWaveBox,
     createEl('div', { className: 'field-group' },
       createEl('label', {
         className: 'field-label',
-        text: 'Nội dung vừa nghe hoặc chạm câu mẫu 1 chạm bên dưới',
+        text: 'Câu vừa nói (hoặc gõ vào, hoặc chạm một câu mẫu bên dưới)',
         attrs: { for: 'post-voice-textarea' }
       }),
       voiceTextarea
@@ -198,7 +198,7 @@ export function createPostFormView({
   const btnOfferFree = createEl('button', {
     type: 'button',
     className: 'seg-btn',
-    text: 'Cho miễn phí (chỉ cần dọn)',
+    text: 'Cho không (đến dọn là được)',
     onClick: () => {
       state.offerType = 'free';
       syncOfferButtons();
@@ -208,7 +208,7 @@ export function createPostFormView({
   const btnOfferSell = createEl('button', {
     type: 'button',
     className: 'seg-btn',
-    text: 'Bán giá rẻ',
+    text: 'Bán rẻ',
     onClick: () => {
       state.offerType = 'sell';
       syncOfferButtons();
@@ -242,10 +242,10 @@ export function createPostFormView({
   }
 
   const QUICK_QTY_CHIPS = [
-    { label: '🌾 1 Sào (~556 kg)', qty: 1, unit: 'sao' },
-    { label: '🌾 2 Sào (~1.111 kg)', qty: 2, unit: 'sao', isDefault: true },
-    { label: '🛺 1 Xe ba gác (~300 kg)', qty: 1, unit: 'xe_ba_gac' },
-    { label: '📦 1 Tấn (1.000 kg)', qty: 1, unit: 'tan' }
+    { label: '1 sào (~556 kg)', qty: 1, unit: 'sao' },
+    { label: '2 sào (~1.111 kg)', qty: 2, unit: 'sao', isDefault: true },
+    { label: '1 xe ba gác (~300 kg)', qty: 1, unit: 'xe_ba_gac' },
+    { label: '1 tấn (1.000 kg)', qty: 1, unit: 'tan' }
   ];
   const quickQtyRow = createEl('div', { className: 'quick-qty-grid' });
   const quickQtyButtons = [];
@@ -272,9 +272,9 @@ export function createPostFormView({
   }
 
   const ACCESS_ROAD_OPTIONS = [
-    { id: 'truck', label: '🚛 Xe tải vào tận nơi' },
-    { id: 'tricycle', label: '🛺 Xe ba gác / Đường đan' },
-    { id: 'tractor', label: '🚜 Xe máy cày / Đường đất' }
+    { id: 'truck', label: 'Xe tải vào tận nơi' },
+    { id: 'tricycle', label: 'Chỉ ba gác (đường đan)' },
+    { id: 'tractor', label: 'Chỉ máy cày (đường đất)' }
   ];
   const accessRoadRow = createEl('div', { className: 'road-grid' });
   const accessRoadButtons = new Map();
@@ -297,9 +297,9 @@ export function createPostFormView({
   }
 
   const MOISTURE_OPTIONS = [
-    { id: 'dry', label: '☀️ Khô ráo (Vừa cắt, sạch)' },
-    { id: 'humid', label: '⛅ Hơi ẩm (Cắt 1-2 ngày)' },
-    { id: 'wet', label: '🌧️ Ướt dầm mưa (Làm phân)' }
+    { id: 'dry', label: 'Khô ráo, vừa cắt' },
+    { id: 'humid', label: 'Hơi ẩm, cắt 1–2 ngày' },
+    { id: 'wet', label: 'Ướt mưa, hợp ủ phân' }
   ];
   const moistureRow = createEl('div', { className: 'moisture-grid' });
   const moistureButtons = new Map();
@@ -322,7 +322,7 @@ export function createPostFormView({
   }
 
   const previewCard = createEl('div', { className: 'post-preview-card' });
-  const previewTitle = createEl('h3', { className: 'post-preview-title', text: '📋 Xem trước tin đăng thực tế' });
+  const previewTitle = createEl('h3', { className: 'post-preview-title', text: 'Tin của bạn sẽ hiện như sau' });
   const previewText = createEl('p', { className: 'post-preview-text' });
   previewCard.append(previewTitle, previewText);
 
@@ -347,9 +347,9 @@ export function createPostFormView({
   }
 
   const categoryAndQtySection = createEl('div', { className: 'surface-block' },
-    createEl('h2', { className: 'section-heading', text: '2. Kiểm tra loại phụ phẩm và số lượng' }),
+    createEl('h2', { className: 'section-heading', text: '2. Xem lại loại và số lượng' }),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Chọn nhanh 1 trong 6 nhóm phụ phẩm' }),
+      createEl('span', { className: 'field-label', text: 'Loại phụ phẩm' }),
       categoryGrid
     ),
     createEl('div', { className: 'filter-grid' },
@@ -358,30 +358,30 @@ export function createPostFormView({
         quantityInput
       ),
       createEl('div', { className: 'field-group' },
-        createEl('label', { className: 'field-label', text: 'Đơn vị địa phương', attrs: { for: 'post-unit-select' } }),
+        createEl('label', { className: 'field-label', text: 'Đơn vị', attrs: { for: 'post-unit-select' } }),
         unitSelect
       )
     ),
     quickQtyRow,
     liveKgNotice,
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Đường vào / Phương tiện tiếp cận' }),
+      createEl('span', { className: 'field-label', text: 'Xe gì vào tới chỗ được?' }),
       accessRoadRow
     ),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Tình trạng độ ẩm phụ phẩm' }),
+      createEl('span', { className: 'field-label', text: 'Khô hay ướt?' }),
       moistureRow
     ),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Hình thức trao đổi' }),
+      createEl('span', { className: 'field-label', text: 'Cho hay bán?' }),
       createEl('div', { className: 'segmented-row' }, btnOfferFree, btnOfferSell)
     ),
     createEl('div', { className: 'field-group' },
-      createEl('label', { className: 'field-label', text: 'Ghi chú giá hoặc điều kiện (tùy chọn)', attrs: { for: 'post-price-note' } }),
+      createEl('label', { className: 'field-label', text: 'Giá hoặc lời dặn thêm (không bắt buộc)', attrs: { for: 'post-price-note' } }),
       priceNoteInput
     ),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Hạn cần dọn' }),
+      createEl('span', { className: 'field-label', text: 'Cần dọn trong bao lâu?' }),
       expiryRow
     )
   );
@@ -389,7 +389,7 @@ export function createPostFormView({
   const btnGetGps = createEl('button', {
     type: 'button',
     className: 'btn btn-secondary',
-    text: 'Lấy vị trí GPS hiện tại',
+    text: 'Lấy vị trí chỗ tôi đứng',
     onClick: () => requestGps(true)
   });
   const btnMiniLayer = createEl('button', {
@@ -422,7 +422,7 @@ export function createPostFormView({
   const pinStatusEl = createEl('p', { className: 'field-hint' });
   const pinTileNotice = createEl('div', {
     className: 'notice-box notice-amber',
-    text: 'Bản đồ nền ngoại tuyến chưa hiển thị ảnh đường, bà con vẫn có thể chọn xã/phường hoặc giữ tọa độ hiện tại.',
+    text: 'Mạng yếu nên bản đồ chưa hiện. Bà con cứ chọn ấp ở ô bên dưới là được.',
     attrs: { hidden: true }
   });
   const locationNoteInput = createEl('input', {
@@ -434,12 +434,12 @@ export function createPostFormView({
   locationNoteInput.value = state.locationNote;
 
   const locationSection = createEl('div', { className: 'surface-block' },
-    createEl('h2', { className: 'section-heading', text: '3. Vị trí có phụ phẩm' }),
+    createEl('h2', { className: 'section-heading', text: '3. Phụ phẩm nằm ở đâu?' }),
     createEl('div', { className: 'map-toolbar' }, btnGetGps, btnMiniLayer),
     createEl('div', { className: 'field-group' },
       createEl('label', {
         className: 'field-label',
-        text: 'Hoặc chọn nhanh xã / phường gần nhất',
+        text: 'Hoặc chọn ấp gần nhất',
         attrs: { for: 'post-commune-select' }
       }),
       communeFallbackSelect
@@ -448,7 +448,7 @@ export function createPostFormView({
     miniMapEl,
     pinStatusEl,
     createEl('div', { className: 'field-group' },
-      createEl('label', { className: 'field-label', text: 'Mốc địa điểm dễ tìm', attrs: { for: 'post-location-note' } }),
+      createEl('label', { className: 'field-label', text: 'Chỉ đường cho dễ tìm (vd: cạnh trường, sau chợ)', attrs: { for: 'post-location-note' } }),
       locationNoteInput
     )
   );
@@ -460,7 +460,7 @@ export function createPostFormView({
   proxyCheckbox.checked = state.isProxyPost;
   const proxyLabel = createEl('label', { className: 'check-row', attrs: { for: 'post-proxy-checkbox' } },
     proxyCheckbox,
-    createEl('span', { text: 'Đăng giúp hộ khác (giữ nguyên thông tin cá nhân của tôi trên máy)' })
+    createEl('span', { text: 'Tôi đăng giúp nhà khác (không lưu thông tin này vào máy)' })
   );
   const contactNameInput = createEl('input', {
     id: 'post-contact-name',
@@ -478,28 +478,28 @@ export function createPostFormView({
   contactPhoneInput.value = state.contactPhone;
 
   const contactSection = createEl('div', { className: 'surface-block' },
-    createEl('h2', { className: 'section-heading', text: '4. Người liên hệ thu gom' }),
+    createEl('h2', { className: 'section-heading', text: '4. Người ta gọi cho ai?' }),
     proxyLabel,
     createEl('div', { className: 'field-group' },
-      createEl('label', { className: 'field-label', text: 'Tên người liên hệ', attrs: { for: 'post-contact-name' } }),
+      createEl('label', { className: 'field-label', text: 'Tên hay gọi (vd: Chú Năm Rơm)', attrs: { for: 'post-contact-name' } }),
       contactNameInput
     ),
     createEl('div', { className: 'field-group' },
-      createEl('label', { className: 'field-label', text: 'Số điện thoại (10 chữ số VN)', attrs: { for: 'post-contact-phone' } }),
+      createEl('label', { className: 'field-label', text: 'Số điện thoại', attrs: { for: 'post-contact-phone' } }),
       contactPhoneInput
     )
   );
 
   const offlineSubmitNotice = createEl('div', {
     className: 'notice-box notice-amber',
-    text: 'Đang mất kết nối mạng. Bản nháp đã được giữ an toàn trên máy, khi có mạng lại hãy bấm Đăng tin lên bản đồ.',
+    text: 'Đang mất mạng. Những gì đã điền vẫn được giữ trên máy — có mạng lại thì bấm đăng là xong.',
     attrs: { hidden: true }
   });
   const submitErrorNotice = createEl('div', { className: 'notice-box notice-red', attrs: { hidden: true, role: 'alert' } });
   const submitBtn = createEl('button', {
     type: 'submit',
     className: 'btn btn-primary btn-submit-large',
-    text: 'Đăng tin lên bản đồ'
+    text: 'Đăng tin'
   });
 
   const formEl = createEl('form', {},
@@ -514,7 +514,7 @@ export function createPostFormView({
   );
 
   const vaultDetails = createEl('details', { className: 'details-block' });
-  const vaultSummary = createEl('summary', { text: 'Mã xác nhận các tin đã đăng trên máy (0)' });
+  const vaultSummary = createEl('summary', { text: 'Mã của các tin tôi đã đăng (0)' });
   const vaultBody = createEl('div', { className: 'divider-list' });
   vaultDetails.append(vaultSummary, vaultBody);
 
@@ -713,7 +713,7 @@ export function createPostFormView({
       createEl('button', {
         type: 'button',
         className: 'btn btn-inline-primary',
-        text: '⬇️ Cuộn xuống Kiểm tra & Đăng ngay',
+        text: 'Xem lại và đăng',
         onClick: () => {
           previewCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -741,7 +741,7 @@ export function createPostFormView({
     }
     isListening = false;
     btnVoice.classList.remove('is-listening');
-    btnVoice.textContent = '🎙️ Bấm để nói tiếng Việt';
+    btnVoice.textContent = 'Bấm vào đây rồi nói';
     voiceWaveBox.hidden = true;
     if (captured) {
       applyParsedVoice(captured);
@@ -837,7 +837,7 @@ export function createPostFormView({
     if (receipts.length === 0) {
       vaultBody.appendChild(createEl('div', {
         className: 'divider-row',
-        text: 'Chưa có mã xác nhận nào được lưu trên thiết bị này.'
+        text: 'Máy này chưa đăng tin nào.'
       }));
       return;
     }
@@ -849,7 +849,7 @@ export function createPostFormView({
         ? createEl('button', {
           type: 'button',
           className: 'btn btn-secondary',
-          text: '✅ Đánh dấu đã dọn xong ruộng (1 chạm)',
+          text: 'Ruộng đã dọn xong, đóng tin',
           onClick: async () => {
             if (quickCollectBtn.disabled) {
               return;
@@ -861,7 +861,7 @@ export function createPostFormView({
                 shortCode: item.shortCode,
                 actualKgCollected: Number(item.estimatedKg) > 0 ? Number(item.estimatedKg) : 100
               });
-              quickCollectBtn.textContent = '✅ Đã khóa tin & ngừng nhận cuộc gọi';
+              quickCollectBtn.textContent = 'Đã đóng tin, sẽ không ai gọi nữa';
               onListingCreated();
             } catch (err) {
               quickCollectStatus.textContent = err?.message || 'Tin này đã thu gom hoặc hết hạn.';
@@ -895,9 +895,9 @@ export function createPostFormView({
 
   function showReceipt(listing, shortCode) {
     receiptCard.replaceChildren(
-      createEl('h2', { className: 'section-heading', text: 'Đã đăng tin lên bản đồ thành công!' }),
+      createEl('h2', { className: 'section-heading', text: 'Đăng xong rồi!' }),
       createEl('p', {
-        text: 'Giữ lại mã xác nhận 4 ký tự này để đưa cho người thu gom khi bốc hàng xong:'
+        text: 'Nhớ giữ mã 4 ký tự này. Khi người ta chở hàng đi xong, đưa mã cho họ để đóng tin:'
       }),
       createEl('p', { className: 'receipt-code', text: shortCode }),
       createEl('p', {
@@ -908,13 +908,13 @@ export function createPostFormView({
         createEl('button', {
           type: 'button',
           className: 'btn btn-inline-primary',
-          text: 'Xem tin trên Bản đồ',
+          text: 'Xem tin vừa đăng',
           onClick: () => onNavigateMap()
         }),
         createEl('button', {
           type: 'button',
           className: 'btn btn-secondary',
-          text: 'Đăng tin mới khác',
+          text: 'Đăng thêm tin khác',
           onClick: () => {
             receiptCard.hidden = true;
           }
