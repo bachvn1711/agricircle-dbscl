@@ -115,37 +115,37 @@ const RAW_BYPRODUCT_CATEGORIES = [
   {
     id: 'rom-ra',
     name: 'Rơm rạ',
-    color: '#B45309',
+    color: '#B7832A',
     icon: '🌾'
   },
   {
     id: 'than-bap',
     name: 'Thân / Lõi bắp',
-    color: '#15803D',
+    color: '#5A8530',
     icon: '🌽'
   },
   {
     id: 'vo-trau-vo-qua',
     name: 'Vỏ trấu / Vỏ bưởi / Mùn cưa',
-    color: '#0F766E',
+    color: '#8A5D3B',
     icon: '🥥'
   },
   {
     id: 'ba-mia-ba-san',
     name: 'Bã mía / Bã sắn',
-    color: '#1D4ED8',
+    color: '#3F7A72',
     icon: '🎋'
   },
   {
     id: 'rau-cu-qua',
     name: 'Rau củ quả dập / Quá lứa',
-    color: '#DC2626',
+    color: '#B0503A',
     icon: '🥬'
   },
   {
     id: 'phu-pham-khac',
     name: 'Phụ phẩm khác',
-    color: '#4B5563',
+    color: '#6B6858',
     icon: '♻️'
   }
 ];

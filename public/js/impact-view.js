@@ -20,10 +20,10 @@ export function createImpactView({
   let mounted = false;
 
   const headerBlock = createEl('div', { className: 'screen-header' },
-    createEl('h1', { id: 'heading-impact', className: 'screen-title', text: 'Tác động cộng đồng' }),
+    createEl('h1', { id: 'heading-impact', className: 'screen-title', text: 'Cả xã đã làm được gì' }),
     createEl('p', {
       className: 'screen-lead',
-      text: 'Cộng đồng đã cứu được bao nhiêu phụ phẩm và giảm bao nhiêu CO₂?'
+      text: 'Mỗi lần có người đến lấy rơm, lấy bắp thay vì đem đốt, con số dưới đây tăng thêm một chút.'
     })
   );
 
@@ -31,7 +31,7 @@ export function createImpactView({
   const focalBlock = createEl('div', { className: 'surface-block notice-green' });
   const statsList = createEl('div', { className: 'divider-list' });
   const formulaDetails = createEl('details', { className: 'details-block' },
-    createEl('summary', { text: 'Công thức quy đổi và nguồn số liệu' }),
+    createEl('summary', { text: 'Những con số này tính ra sao?' }),
     createEl('div', { className: 'field-group' },
       createEl('p', {
         className: 'listing-note',
@@ -65,7 +65,7 @@ export function createImpactView({
 
     if (loading && !metrics) {
       stateNotice.className = 'surface-block';
-      stateNotice.replaceChildren(createEl('p', { className: 'field-hint', text: 'Đang tải số liệu tác động...' }));
+      stateNotice.replaceChildren(createEl('p', { className: 'field-hint', text: 'Đang tải số liệu…' }));
       stateNotice.hidden = false;
       focalBlock.hidden = true;
       statsList.hidden = true;
@@ -118,7 +118,7 @@ export function createImpactView({
       stateNotice.className = 'surface-block';
       stateNotice.replaceChildren(
         createEl('p', {
-          text: 'Chưa có dữ liệu thu gom hoặc tính giá nào. Hãy đăng phụ phẩm đầu tiên để bắt đầu ghi nhận tác động.'
+          text: 'Chưa có số liệu nào. Đăng tin phụ phẩm đầu tiên để bắt đầu ghi nhận nhé.'
         }),
         createEl('div', { className: 'row-inline' },
           createEl('button', {
@@ -139,23 +139,23 @@ export function createImpactView({
     const equivTrees = Math.max(0, Math.round((Number(metrics.estimatedCo2SavedKg) || 0) / 22));
     const bentoGrid = createEl('div', { className: 'eco-bento-grid' },
       createEl('div', { className: 'eco-bento-card' },
-        createEl('span', { className: 'eco-bento-val', text: `🌾 ~${formatViNumber(equivSao, 0)} sào` }),
-        createEl('span', { className: 'eco-bento-lbl', text: 'Diện tích ruộng/rẫy sạch khói đốt' })
+        createEl('span', { className: 'eco-bento-val', text: `~${formatViNumber(equivSao, 0)} sào` }),
+        createEl('span', { className: 'eco-bento-lbl', text: 'ruộng rẫy không phải đốt đồng' })
       ),
       createEl('div', { className: 'eco-bento-card' },
-        createEl('span', { className: 'eco-bento-val', text: `🌳 ~${formatViNumber(equivTrees, 0)} cây` }),
-        createEl('span', { className: 'eco-bento-lbl', text: 'Cây xanh trưởng thành hấp thụ CO₂/năm' })
+        createEl('span', { className: 'eco-bento-val', text: `~${formatViNumber(equivTrees, 0)} cây` }),
+        createEl('span', { className: 'eco-bento-lbl', text: 'cây xanh lớn phải hút CO₂ cả năm mới bằng' })
       )
     );
     focalBlock.replaceChildren(
-      createEl('p', { className: 'field-label', text: 'Tổng khối lượng phụ phẩm đã cứu khỏi đốt bỏ' }),
+      createEl('p', { className: 'field-label', text: 'Phụ phẩm đã được lấy đi thay vì đem đốt' }),
       createEl('p', { className: 'focal-number', text: `${formatViNumber(metrics.totalKgDiverted, 1)} kg` }),
-      createEl('p', { className: 'field-label', text: 'Ước tính khí thải CO₂ tránh phát thải (1,46 kg CO₂/kg)' }),
+      createEl('p', { className: 'field-label', text: 'Lượng CO₂ ước tính không bị thải ra' }),
       createEl('p', { className: 'focal-number', text: `${formatViNumber(metrics.estimatedCo2SavedKg, 2)} kg CO₂` }),
       bentoGrid,
       createEl('p', {
         className: 'listing-note',
-        text: `🌱 Số liệu trên tính theo ${formatViNumber(metrics.collectedListings, 0)} lô đã xác nhận thu gom thực tế (hiện còn ${formatViNumber(metrics.activeListings, 0)} tin đang mở trên sàn chờ bà con tới bốc), tương đương dọn sạch ~${formatViNumber(equivSao, 0)} sào ruộng rẫy và lượng CO₂ hấp thụ của ~${formatViNumber(equivTrees, 0)} cây xanh trong 1 năm.`
+        text: `Số liệu trên tính theo ${formatViNumber(metrics.collectedListings, 0)} lô đã xác nhận thu gom thực tế (hiện còn ${formatViNumber(metrics.activeListings, 0)} tin đang chờ người đến lấy), tương đương dọn sạch ~${formatViNumber(equivSao, 0)} sào ruộng rẫy và lượng CO₂ hấp thụ của ~${formatViNumber(equivTrees, 0)} cây xanh trong 1 năm.`
       })
     );
 
@@ -165,15 +165,15 @@ export function createImpactView({
         createEl('span', { className: 'stat-value', text: formatViNumber(metrics.totalListings, 0) })
       ),
       createEl('div', { className: 'stat-row' },
-        createEl('span', { text: 'Tin đang mở trên bản đồ' }),
+        createEl('span', { text: 'Tin đang chờ người lấy' }),
         createEl('span', { className: 'stat-value', text: formatViNumber(metrics.activeListings, 0) })
       ),
       createEl('div', { className: 'stat-row' },
-        createEl('span', { text: 'Số lượt đã thu gom thành công' }),
+        createEl('span', { text: 'Lần đã lấy xong' }),
         createEl('span', { className: 'stat-value', text: formatViNumber(metrics.collectedListings, 0) })
       ),
       createEl('div', { className: 'stat-row' },
-        createEl('span', { text: 'Tổng lượt tra cứu định giá độ tươi' }),
+        createEl('span', { text: 'Lượt dùng máy tính giá' }),
         createEl('span', { className: 'stat-value', text: formatViNumber(metrics.totalPriceCalculations, 0) })
       )
     );

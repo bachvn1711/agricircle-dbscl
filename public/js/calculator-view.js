@@ -58,10 +58,10 @@ export function createCalculatorView({
   let currentSpeakBtn = null;
 
   const headerBlock = createEl('div', { className: 'screen-header' },
-    createEl('h1', { id: 'heading-calc', className: 'screen-title', text: 'Công cụ tính giá theo độ tươi' }),
+    createEl('h1', { id: 'heading-calc', className: 'screen-title', text: 'Hàng để mấy ngày thì bán giá nào?' }),
     createEl('p', {
       className: 'screen-lead',
-      text: 'Nông sản hôm nay còn tươi bao nhiêu % và bán giá nào?'
+      text: 'Chọn loại nông sản, nhập giá lúc mới hái và số ngày đã để. Máy tính giúp hàng còn tươi chừng nào và nên bán bao nhiêu. Không cần mạng vẫn dùng được.'
     })
   );
 
@@ -94,7 +94,7 @@ export function createCalculatorView({
   customMaxDaysInput.value = customMaxDaysText;
 
   const customFieldsBox = createEl('div', { className: 'surface-block', attrs: { hidden: true } },
-    createEl('h2', { className: 'section-heading', text: 'Thông số nông sản tự nhập' }),
+    createEl('h2', { className: 'section-heading', text: 'Nông sản khác — tự nhập' }),
     createEl('div', { className: 'field-group' },
       createEl('label', { className: 'field-label', text: 'Tên nông sản (tùy chọn)', attrs: { for: 'calc-custom-name' } }),
       customNameInput
@@ -176,9 +176,9 @@ export function createCalculatorView({
   });
 
   const STORAGE_FRIENDLY_LABELS = {
-    cold: '❄️ Kho lạnh / Thùng xốp đá (Giữ tươi gấp đôi • k = 0,5)',
-    fan: '🌬️ Thoáng mát, có quạt (Tiêu chuẩn • k = 1,0)',
-    hot: '☀️ Ngoài trời nắng nóng (Nhanh hỏng • k = 1,4)'
+    cold: 'Kho lạnh / thùng xốp đá — giữ tươi gấp đôi',
+    fan: 'Chỗ thoáng mát, có quạt — bình thường',
+    hot: 'Ngoài trời nắng nóng — mau hỏng'
   };
   const storageGrid = createEl('div', { className: 'storage-grid' });
   const storageButtons = new Map();
@@ -198,7 +198,7 @@ export function createCalculatorView({
   }
 
   const inputSection = createEl('div', { className: 'surface-block' },
-    createEl('h2', { className: 'section-heading', text: '1. Chọn nông sản và điều kiện bảo quản' }),
+    createEl('h2', { className: 'section-heading', text: '1. Hàng gì, để thế nào?' }),
     createEl('div', { className: 'field-group' },
       createEl('span', { className: 'field-label', text: 'Loại nông sản' }),
       cropGrid,
@@ -208,18 +208,18 @@ export function createCalculatorView({
     createEl('div', { className: 'field-group' },
       createEl('label', {
         className: 'field-label',
-        text: 'Giá loại 1 mới hái tại vườn (đồng/kg)',
+        text: 'Giá lúc mới hái tại vườn (đồng/kg)',
         attrs: { for: 'calc-base-price' }
       }),
       createEl('div', { className: 'step-row' }, btnPriceMinus, priceInput, btnPricePlus)
     ),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Số ngày sau thu hoạch' }),
+      createEl('span', { className: 'field-label', text: 'Đã hái được mấy ngày?' }),
       daysChipRow,
       createEl('div', { className: 'step-row' }, btnDaysMinus, daysInput, btnDaysPlus)
     ),
     createEl('div', { className: 'field-group' },
-      createEl('span', { className: 'field-label', text: 'Điều kiện bảo quản' }),
+      createEl('span', { className: 'field-label', text: 'Để ở đâu?' }),
       storageGrid
     )
   );
@@ -476,9 +476,9 @@ export function createCalculatorView({
     const gaugeWrap = createEl('div', { className: 'freshness-gauge-wrap' },
       createEl('div', { className: 'freshness-gauge-track' }, gaugeMarker),
       createEl('div', { className: 'freshness-gauge-labels' },
-        createEl('span', { text: '🔴 <40% Phụ phẩm' }),
-        createEl('span', { text: '🟡 40–74% Xả hàng' }),
-        createEl('span', { text: '🟢 ≥75% Tươi loại 1' })
+        createEl('span', { text: 'Dưới 40%: làm phụ phẩm' }),
+        createEl('span', { text: '40–74%: bán xả' }),
+        createEl('span', { text: 'Từ 75%: còn tươi' })
       )
     );
 
@@ -514,7 +514,7 @@ export function createCalculatorView({
       ctaStack.appendChild(createEl('button', {
         type: 'button',
         className: 'btn btn-danger',
-        text: 'Đẩy sang Sàn Phụ phẩm ngay',
+        text: 'Đăng làm phụ phẩm cho người cần',
         onClick: () => {
           onTransferToPost({
             category: byproductCategory,
@@ -531,7 +531,7 @@ export function createCalculatorView({
     resultPanel.appendChild(ctaStack);
 
     forecastBlock.replaceChildren(
-      createEl('h2', { className: 'section-heading', text: 'Dự báo 3 ngày tiếp theo' })
+      createEl('h2', { className: 'section-heading', text: 'Nếu để thêm mấy ngày nữa' })
     );
     forecast.forEach((step, idx) => {
       const dayNum = idx + 1;
@@ -551,7 +551,7 @@ export function createCalculatorView({
 
     const effectivePercent = formatViNumber(validation.value.dailyDecayRate * result.kFactor * 100, 2);
     formulaDetails.replaceChildren(
-      createEl('summary', { text: 'Cách tính chi tiết để bà con dễ kiểm tra' }),
+      createEl('summary', { text: 'Máy tính ra con số này thế nào?' }),
       createEl('div', { className: 'field-group' },
         createEl('p', {
           className: 'listing-note',
